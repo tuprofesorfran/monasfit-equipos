@@ -369,7 +369,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
-/* v1.48.2 Ranking MonasFIT + lectura de PDF ya subidos */
+/* v1.48.3 Ranking del profesorado en el botón 🏆 */
 /* v1.47.0 Documentos al correo del profesor */
 /* v1.46.3 VE solo en franjas sin valoración */
 /* v1.46.2 Listado de profesorado */
@@ -980,7 +980,7 @@ function vFab(){
   var h='<button class="fab" data-act="rankOpen" aria-label="Ver el ranking de equipos"><span class="fab-i" aria-hidden="true">🏆</span><span class="fab-t">Ranking'+(lead?'<small>Líder: equipo '+lead.team+'</small>':'<small>¡Puntúa y sube!</small>')+'</span></button>';
   if(S.aboutOpen)h+=vAbout();
   if(S.atecaOpen)h+=vAteca();
-  if(S.rankOpen)h+='<div class="sheet-bg" data-act="rankClose"><div class="sheet" role="dialog" aria-modal="true" aria-label="Ranking de equipos"><button class="btn sm sheet-x" data-act="rankClose">Cerrar ✕</button>'+vRanking()+'</div></div>';
+  if(S.rankOpen)h+='<div class="sheet-bg" data-act="rankClose"><div class="sheet" role="dialog" aria-modal="true" aria-label="Ranking de equipos"><button class="btn sm sheet-x" data-act="rankClose">Cerrar ✕</button>'+vRanking()+vRankTeachers()+'</div></div>';
   return h;
 }
 function rankSub(r){
@@ -1004,6 +1004,11 @@ function vRanking(){
   var none=[];for(var t=1;t<=TEAMS;t++)if(!R.some(function(r){return r.team===t;}))none.push(t);
   if(none.length)html+='<p class="muted small" style="margin-bottom:0">Aún sin valoraciones: equipo'+(none.length>1?"s ":" ")+none.join(", ")+'.</p>';
   return html+'</div>';
+}
+function vRankTeachers(){
+  if(S.admin)return vRankAdmin();
+  if(S.fk&&S.fdata&&S.fdata.role==="key")return vRank(S.fdata);
+  return '<div class="card"><h3>🏆 Ranking del profesorado</h3><p class="muted small" style="margin:0">Si eres profesor, entra en tu ficha (pestaña Profesorado, con tu clave personal) y apúntate para participar y ver el podio.</p></div>';
 }
 function vRankAdmin(){
   var h='<div class="card"><h3>🏆 Ranking del profesorado</h3>';
