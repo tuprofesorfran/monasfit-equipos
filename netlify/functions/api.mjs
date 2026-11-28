@@ -1173,6 +1173,22 @@ async function fichaRoutes(route, req, url, admin) {
       return json({ ok: true, rank: rec.rank });
     });
   }
+  if (route === "tanita-set" && req.method === "POST") {
+    const b = await readJson(req);
+    const tkey = str(b && b.tkey, 80);
+    const role = await fichaAccess(req, tkey, admin);
+    if (role === "trainer") fail("Sin permiso.");
+    const done = Array.isArray(b && b.done) ? b.done.map((x) => str(x, 40)).filter(Boolean).slice(0, 40) : [];
+    const tn = b && b.tn ? cleanTanita(str(b.tn, 3000)) : null;
+    return withLock(async () => {
+      const old = await readFicha(tkey);
+      const rec = { ...old, tnDone: Array.from(new Set([...(old.tnDone || []), ...done])).slice(-80), updatedAt: old.updatedAt };
+      if (tn) rec.tanita = mergeTanita(old.tanita, tn);
+      await store().setJSON("ficha/" + tkey, rec);
+      if (tn) { try { await store().delete("rankcache"); } catch {} }
+      return json({ ok: true, tanita: tn ? "ok" : "no" });
+    });
+  }
   if (route === "ranking" && req.method === "GET") {
     const tkey = q("tkey");
     if (admin) return json({ participating: true, admin: true, ...(await rankView("", true)) });

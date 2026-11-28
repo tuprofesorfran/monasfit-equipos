@@ -369,7 +369,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
-/* v1.48.1 Ranking MonasFIT + vista del coordinador */
+/* v1.48.2 Ranking MonasFIT + lectura de PDF ya subidos */
 /* v1.47.0 Documentos al correo del profesor */
 /* v1.46.3 VE solo en franjas sin valoración */
 /* v1.46.2 Listado de profesorado */
@@ -907,6 +907,23 @@ async function tnRead(f,k,cat){
   return out;
 }
 function tnMsg(r,tn){return (r&&r.tanita==="ok"?" Datos de la báscula leídos para el ranking.":"")+(tn&&tn.warn||"");}
+async function tnBackfill(k,hd,docs,done){
+  var n=0,seen=[],t=S.teachers[k];
+  for(var i=0;i<docs.length;i++){
+    var d=docs[i];
+    if(String(d.ext).toLowerCase()!=="pdf"||(d.cat&&d.cat!=="valoracion")||(done||[]).indexOf(d.id)>=0)continue;
+    try{
+      var r=await fetch("/api/doc?tkey="+encodeURIComponent(k)+"&id="+encodeURIComponent(d.id),{headers:hd});
+      if(!r.ok)continue;
+      var blob=await r.blob();
+      var o=await MFTanita.read(new File([blob],d.name,{type:"application/pdf"}));
+      var ok=o&&(!t||MFTanita.sameName(o.name,t.name));
+      await api("tanita-set",{method:"POST",headers:hd,body:{tkey:k,done:[d.id],tn:ok?MFTanita.pack(o):""}});
+      if(ok)n++;
+    }catch(e){}
+  }
+  return n;
+}
 function vRank(d){
   var f=d.ficha||{},on=!!(f.rank&&f.rank.on);
   var h='<div class="card"><h3>🏆 Ranking MonasFIT</h3>';
@@ -1000,7 +1017,7 @@ function vRankAdmin(){
     c.top.forEach(function(t){h+='<div class="rk-row"><span class="rk-m rk-m'+Math.min(t.pos,3)+'">'+t.pos+'</span><span>'+esc(t.name)+'</span></div>';});
     h+='</div>';
   });
-  return h+'<div class="row"><button class="btn sm" data-act="rankARefresh">Actualizar</button></div></div>';
+  return h+'<div class="row"><button class="btn sm" data-act="rankARefresh">Actualizar</button> <button class="btn sm" data-act="rankAScan"'+(S.busy?" disabled":"")+'>Leer los PDF ya subidos</button></div><p class="muted small" style="margin-bottom:0">«Leer los PDF ya subidos» abre las valoraciones de la báscula que hay en las fichas y las suma al ranking. Tarda un poco y solo hace falta una vez (las nuevas se leen al subirlas).</p></div>';
 }
 function vRatings(){
   var R=S.ratings||[];
@@ -1880,12 +1897,24 @@ var actions={
   mailDayToggle:function(){var nv=!(S.mailSt&&S.mailSt.day);run(async function(){var r=await api("mail-cfg",{method:"POST",body:{day:nv}});S.mailSt.day=r.day;},nv?"Recordatorio del día anterior activado.":"Recordatorio del día anterior desactivado.");},
   mailDayEToggle:function(){var nv=!(S.mailSt&&S.mailSt.dayE);run(async function(){var r=await api("mail-cfg",{method:"POST",body:{dayE:nv}});S.mailSt.dayE=r.dayE;},nv?"Aviso en entrenamientos activado.":"Aviso en entrenamientos desactivado.");},
   mailTest:function(){var el=document.getElementById("mail-to"),v=el?el.value.trim():"";run(async function(){await api("mail-test",{method:"POST",body:{to:v}});},"Correo de prueba enviado a "+v+".");},
+  rankAScan:function(){
+    run(async function(){
+      var keys=Object.keys(S.teachers).filter(function(k){return !S.teachers[k].archived;}),tot=0,hd={"x-admin":S.adminPass||""};
+      for(var i=0;i<keys.length;i++){
+        var r=await api("ficha?tkey="+encodeURIComponent(keys[i]));var f=r.ficha||{};
+        tot+=await tnBackfill(keys[i],hd,f.docs||[],f.tnDone||[]);
+      }
+      S.rankA=null;S.rankAReq=false;S.noRestore=true;S.scanN=tot;
+    },function(){return "Listo: he leído "+S.scanN+" valoraciones de la báscula.";});
+  },
   rankARefresh:function(){S.rankA=null;S.rankAReq=false;render();},
   newsOk:function(){lsSet("monasfit.news.rank","1");render();},
   newsGo:function(){lsSet("monasfit.news.rank","1");S.tab="profesorado";if(location.hash!=="#profesorado")location.hash="#profesorado";render();},
   rankOpt:function(d){
     var k=S.fk,on=d.on==="1";
-    run(async function(){var r=await api("rank-opt",{method:"POST",headers:fHeaders(k),body:{tkey:k,on:on}});S.fdata.ficha.rank=r.rank;S.rank=null;S.rankReq=false;S.noRestore=true;},on?"Ya participas en el ranking.":"Te has dado de baja del ranking.");
+    run(async function(){var r=await api("rank-opt",{method:"POST",headers:fHeaders(k),body:{tkey:k,on:on}});S.fdata.ficha.rank=r.rank;
+      if(on&&window.MFTanita){var f=S.fdata.ficha;var n=await tnBackfill(k,fHeaders(k),f.docs||[],f.tnDone||[]);if(n){var rr=await api("ficha?tkey="+encodeURIComponent(k),{headers:fHeaders(k)});S.fdata.ficha=rr.ficha||S.fdata.ficha;}}
+      S.rank=null;S.rankReq=false;S.noRestore=true;},on?"Ya participas en el ranking. He leído tus valoraciones ya subidas.":"Te has dado de baja del ranking.");
   },
   noticeOk:function(d){var m={};try{m=JSON.parse(lsGet("monasfit.notices")||"{}");}catch(e){}var n=(S.notices||[]).filter(function(x){return x.id===d.id;})[0];if(n){m[n.id]=n.at;lsSet("monasfit.notices",JSON.stringify(m));}render();},
   noticeEdit:function(d){var n=(S.notices||[]).filter(function(x){return x.id===d.id;})[0];if(!n)return;S.noticeForm={id:n.id,title:n.title,text:n.text,level:n.level,from:n.from,to:n.to};S.noRestore=true;render();var el=document.getElementById("nt-title");if(el)el.scrollIntoView({block:"center"});},
