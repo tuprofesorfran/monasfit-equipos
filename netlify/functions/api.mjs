@@ -1175,6 +1175,7 @@ async function fichaRoutes(route, req, url, admin) {
   }
   if (route === "ranking" && req.method === "GET") {
     const tkey = q("tkey");
+    if (admin) return json({ participating: true, admin: true, ...(await rankView("", true)) });
     const role = await fichaAccess(req, tkey, admin);
     if (role !== "key" && role !== "admin") fail("El ranking solo lo ve cada profesor desde su ficha.");
     if (role === "key") {

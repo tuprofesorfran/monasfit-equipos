@@ -369,7 +369,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
-/* v1.48.0 Ranking MonasFIT */
+/* v1.48.1 Ranking MonasFIT + vista del coordinador */
 /* v1.47.0 Documentos al correo del profesor */
 /* v1.46.3 VE solo en franjas sin valoración */
 /* v1.46.2 Listado de profesorado */
@@ -988,6 +988,20 @@ function vRanking(){
   if(none.length)html+='<p class="muted small" style="margin-bottom:0">Aún sin valoraciones: equipo'+(none.length>1?"s ":" ")+none.join(", ")+'.</p>';
   return html+'</div>';
 }
+function vRankAdmin(){
+  var h='<div class="card"><h3>🏆 Ranking del profesorado</h3>';
+  if(!S.rankA&&!S.rankAReq){S.rankAReq=true;api("ranking").then(function(r){S.rankA=r;render();}).catch(function(){S.rankA={err:true};render();});}
+  if(!S.rankA)return h+'<p class="muted small">Cargando…</p></div>';
+  if(S.rankA.err||!S.rankA.cats)return h+'<p class="muted small">No se pudo cargar.</p></div>';
+  h+='<p class="muted small" style="margin-top:0">Solo cuenta el profesorado que se ha apuntado desde su ficha ('+S.rankA.n+'). Sin cifras. Se actualiza cada pocas horas.</p>';
+  S.rankA.cats.forEach(function(c){
+    h+='<div class="rk-cat"><h4>'+esc(c.title)+'</h4>';
+    if(!c.top.length)h+='<p class="muted small" style="margin:.2rem 0">Todavía no hay datos suficientes.</p>';
+    c.top.forEach(function(t){h+='<div class="rk-row"><span class="rk-m rk-m'+Math.min(t.pos,3)+'">'+t.pos+'</span><span>'+esc(t.name)+'</span></div>';});
+    h+='</div>';
+  });
+  return h+'<div class="row"><button class="btn sm" data-act="rankARefresh">Actualizar</button></div></div>';
+}
 function vRatings(){
   var R=S.ratings||[];
   var html='<div class="card"><h3>Valoraciones de los equipos</h3><p class="muted small" style="margin-top:0">Lo que opina el profesorado del equipo que lo valoró y de los que lo entrenaron. Solo lo ves tú.</p>';
@@ -1305,7 +1319,7 @@ function vAdmin(){
 
   html+=vAdminTeachers();
   html+=vTeamKeys();
-  html+=vRatings();
+  html+=vRankAdmin()+vRatings();
   var ks=Object.keys(S.teachers).sort(function(a,b){return S.teachers[a].name.localeCompare(S.teachers[b].name,"es");});
   if(ks.length){
     html+='<div class="card"><h3>Equipo de valoración de cada profesor</h3><p class="muted small">Se fija con la primera valoración. Cámbialo aquí si hace falta.</p>';
@@ -1866,6 +1880,7 @@ var actions={
   mailDayToggle:function(){var nv=!(S.mailSt&&S.mailSt.day);run(async function(){var r=await api("mail-cfg",{method:"POST",body:{day:nv}});S.mailSt.day=r.day;},nv?"Recordatorio del día anterior activado.":"Recordatorio del día anterior desactivado.");},
   mailDayEToggle:function(){var nv=!(S.mailSt&&S.mailSt.dayE);run(async function(){var r=await api("mail-cfg",{method:"POST",body:{dayE:nv}});S.mailSt.dayE=r.dayE;},nv?"Aviso en entrenamientos activado.":"Aviso en entrenamientos desactivado.");},
   mailTest:function(){var el=document.getElementById("mail-to"),v=el?el.value.trim():"";run(async function(){await api("mail-test",{method:"POST",body:{to:v}});},"Correo de prueba enviado a "+v+".");},
+  rankARefresh:function(){S.rankA=null;S.rankAReq=false;render();},
   newsOk:function(){lsSet("monasfit.news.rank","1");render();},
   newsGo:function(){lsSet("monasfit.news.rank","1");S.tab="profesorado";if(location.hash!=="#profesorado")location.hash="#profesorado";render();},
   rankOpt:function(d){
