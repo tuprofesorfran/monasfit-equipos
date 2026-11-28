@@ -253,11 +253,14 @@ main .rv-top{flex-wrap:wrap;gap:.2rem}main .rv-top h2{width:100%;font-size:1.45r
 .sess.done{position:relative;border-left-color:#3B6D11;background:linear-gradient(0deg,rgba(59,109,17,.12),rgba(59,109,17,.12)),var(--surface)}
 .sess.done.today{background:linear-gradient(0deg,rgba(59,109,17,.12),rgba(59,109,17,.12)),var(--surface)}
 .sess.done>div{opacity:.62}
+.rk-tabs{display:flex;gap:.4rem;margin:.6rem 0 .6rem;padding:.25rem;border-radius:12px;background:rgba(0,0,0,.06)}
+.rk-tab{flex:1;min-width:0;border:0;border-radius:9px;padding:.55rem .4rem;font:inherit;font-weight:600;font-size:.85rem;background:transparent;color:inherit;cursor:pointer}
+.rk-tab.on.rk-eq{background:#2459a8;color:#fff}.rk-tab.on.rk-pr{background:#2f7a3d;color:#fff}
 .rk-cat{margin:.6rem 0 .9rem}.rk-cat h4{margin:.1rem 0 .3rem;font-size:.95rem}
 .rk-row{display:flex;align-items:center;gap:.6rem;padding:.3rem 0;border-top:1px solid var(--line,rgba(0,0,0,.08))}.rk-cat .rk-row:first-of-type{border-top:0}
 .rk-m{width:1.6rem;height:1.6rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;flex:none;background:#d3d1c7;color:#2c2c2a}
 .rk-m1{background:#fac775;color:#412402}.rk-m3{background:#f5c4b3;color:#4a1b0c}
-.rk-me{margin-top:.3rem;padding:.35rem .6rem;border-radius:8px;background:rgba(36,89,168,.1);color:#1d4a8c;font-size:.85rem}.rk-none{background:rgba(0,0,0,.05);color:inherit;opacity:.8}
+.rk-me{margin-top:.3rem;padding:.35rem .6rem;border-radius:8px;background:rgba(47,122,61,.12);color:#24602f;font-size:.85rem}.rk-none{background:rgba(0,0,0,.05);color:inherit;opacity:.8}
 .okc{position:absolute;top:.4rem;right:.4rem;width:1.6rem;height:1.6rem;border-radius:50%;background:#3B6D11;color:#fff;display:inline-flex;align-items:center;justify-content:center}
 .okc svg{width:14px;height:14px}
 .sess.today{background:linear-gradient(90deg,rgba(255,214,102,.22),transparent 70%),var(--surface)}
@@ -369,7 +372,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
-/* v1.48.3 Ranking del profesorado en el botón 🏆 */
+/* v1.48.4 Rankings en dos pestañas */
 /* v1.47.0 Documentos al correo del profesor */
 /* v1.46.3 VE solo en franjas sin valoración */
 /* v1.46.2 Listado de profesorado */
@@ -926,7 +929,7 @@ async function tnBackfill(k,hd,docs,done){
 }
 function vRank(d){
   var f=d.ficha||{},on=!!(f.rank&&f.rank.on);
-  var h='<div class="card"><h3>🏆 Ranking MonasFIT</h3>';
+  var h='<div class="card"><h3>🏅 Ranking MonasFIT del profesorado</h3>';
   if(!on){
     return h+'<p class="small" style="margin-top:0">Participa en el ranking del proyecto: <strong>más masa muscular ganada, más grasa reducida, más entrenamientos realizados y más constancia</strong>. Se calcula con los PDF de la báscula que sube el alumnado. Salen solo los tres primeros de cada categoría, <strong>sin cifras</strong>, y únicamente las personas que participan. Puedes darte de baja cuando quieras.</p>'+
       '<div class="row"><button class="btn primary" data-act="rankOpt" data-on="1"'+(S.busy?" disabled":"")+'>Quiero participar</button></div></div>';
@@ -980,7 +983,7 @@ function vFab(){
   var h='<button class="fab" data-act="rankOpen" aria-label="Ver el ranking de equipos"><span class="fab-i" aria-hidden="true">🏆</span><span class="fab-t">Ranking'+(lead?'<small>Líder: equipo '+lead.team+'</small>':'<small>¡Puntúa y sube!</small>')+'</span></button>';
   if(S.aboutOpen)h+=vAbout();
   if(S.atecaOpen)h+=vAteca();
-  if(S.rankOpen)h+='<div class="sheet-bg" data-act="rankClose"><div class="sheet" role="dialog" aria-modal="true" aria-label="Ranking de equipos"><button class="btn sm sheet-x" data-act="rankClose">Cerrar ✕</button>'+vRanking()+vRankTeachers()+'</div></div>';
+  if(S.rankOpen)h+='<div class="sheet-bg" data-act="rankClose"><div class="sheet" role="dialog" aria-modal="true" aria-label="Rankings"><button class="btn sm sheet-x" data-act="rankClose">Cerrar ✕</button>'+vRankTabs()+(S.rankTab==="pr"?vRankTeachers():vRanking())+'</div></div>';
   return h;
 }
 function rankSub(r){
@@ -1005,13 +1008,17 @@ function vRanking(){
   if(none.length)html+='<p class="muted small" style="margin-bottom:0">Aún sin valoraciones: equipo'+(none.length>1?"s ":" ")+none.join(", ")+'.</p>';
   return html+'</div>';
 }
+function vRankTabs(){
+  var t=S.rankTab==="pr"?"pr":"eq";
+  return '<div class="rk-tabs" role="tablist"><button role="tab" aria-selected="'+(t==="eq")+'" class="rk-tab rk-eq'+(t==="eq"?" on":"")+'" data-act="rankTab" data-t="eq">👥 Equipos del alumnado</button><button role="tab" aria-selected="'+(t==="pr")+'" class="rk-tab rk-pr'+(t==="pr"?" on":"")+'" data-act="rankTab" data-t="pr">🏅 Profesorado</button></div>';
+}
 function vRankTeachers(){
   if(S.admin)return vRankAdmin();
   if(S.fk&&S.fdata&&S.fdata.role==="key")return vRank(S.fdata);
-  return '<div class="card"><h3>🏆 Ranking del profesorado</h3><p class="muted small" style="margin:0">Si eres profesor, entra en tu ficha (pestaña Profesorado, con tu clave personal) y apúntate para participar y ver el podio.</p></div>';
+  return '<div class="card"><h3>🏅 Ranking del profesorado</h3><p class="muted small" style="margin:0">Si eres profesor, entra en tu ficha (pestaña Profesorado, con tu clave personal) y apúntate para participar y ver el podio.</p></div>';
 }
 function vRankAdmin(){
-  var h='<div class="card"><h3>🏆 Ranking del profesorado</h3>';
+  var h='<div class="card"><h3>🏅 Ranking del profesorado</h3>';
   if(!S.rankA&&!S.rankAReq){S.rankAReq=true;api("ranking").then(function(r){S.rankA=r;render();}).catch(function(){S.rankA={err:true};render();});}
   if(!S.rankA)return h+'<p class="muted small">Cargando…</p></div>';
   if(S.rankA.err||!S.rankA.cats)return h+'<p class="muted small">No se pudo cargar.</p></div>';
@@ -1791,6 +1798,7 @@ var actions={
     var list=(S.fdata.ficha.valoraciones||[]).concat([v]);
     run(async function(){var r=await api("ficha",{method:"POST",headers:fHeaders(k),body:{tkey:k,valoraciones:list,entrevista:S.fdata.ficha.entrevista}});S.fdata.ficha=r.ficha;S.noRestore=true;},"Medición guardada.");
   },
+  rankTab:function(d){S.rankTab=d.t==='pr'?'pr':'eq';S.noRestore=true;render();},
   rankOpen:function(){S.rankOpen=true;S.noRestore=true;render();},
   atecaOpen:function(){S.atecaOpen=true;S.noRestore=true;render();},
   atecaClose:function(){S.atecaOpen=false;S.noRestore=true;render();},

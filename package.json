@@ -1,6 +1,6 @@
 {
   "name": "monasfit-salud",
-  "version": "1.48.3",
+  "version": "1.48.4",
   "private": true,
   "type": "module",
   "description": "Rotación de equipos, reservas y prescripciones del Aula Ateca (IES Monastil)",
