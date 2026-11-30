@@ -359,6 +359,14 @@ main .rv-top{flex-wrap:wrap;gap:.2rem}main .rv-top h2{width:100%;font-size:1.45r
 .docs-card{border-left:5px solid var(--accent)}
 .doc-row{display:flex;gap:.7rem;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:.65rem .75rem;margin:.55rem 0}
 .doc-row .what{flex:1;min-width:150px}.doc-ic{font-size:2rem;line-height:1;width:2.4rem;text-align:center}
+.dgrp{margin:.5rem 0;border:1px solid rgba(0,0,0,.12);border-radius:12px;overflow:hidden}
+.dgrp-h{display:flex;width:100%;align-items:center;justify-content:space-between;gap:.6rem;padding:.7rem .8rem;border:0;background:rgba(0,0,0,.04);font:inherit;color:inherit;text-align:left;cursor:pointer}
+.dgrp-t{min-width:0}.dgrp-b{padding:.3rem .5rem .5rem}
+.upbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-top:.5rem}
+.upbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;padding:.8rem .3rem;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;font-size:.82rem;text-align:center;cursor:pointer;min-height:5rem}
+.upbtn:focus-within{outline:3px solid #fac775;outline-offset:2px}.upic{font-size:1.5rem;line-height:1}
+.upin{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.upother{display:block;margin-top:.6rem;cursor:pointer}.upl{position:relative}
 .upl{margin-top:1.1rem;padding:.9rem;border:2px dashed var(--accent);border-radius:14px;background:var(--accent-soft)}
 .upl .step{display:flex;align-items:center;gap:.5rem;font-weight:700;margin:.2rem 0 .4rem}
 .upl .step b{display:inline-grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:.8rem}
@@ -372,7 +380,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
-/* v1.48.4 Rankings en dos pestañas */
+/* v1.49.1 Documentos agrupados por tipo con desplegable */
 /* v1.47.0 Documentos al correo del profesor */
 /* v1.46.3 VE solo en franjas sin valoración */
 /* v1.46.2 Listado de profesorado */
@@ -812,8 +820,7 @@ function vMine(){
       '<div class="step"><b>1</b> Elige al profesor</div><select id="tdoc-t" data-keep><option value="">Elige al profesor…</option>'+
       (mineK.length?'<optgroup label="Tus profesores">'+mineK.map(op).join("")+'</optgroup>':"")+
       (restK.length?'<optgroup label="Resto del profesorado">'+restK.map(op).join("")+'</optgroup>':"")+'</select>'+
-      '<div class="step" style="margin-top:.8rem"><b>2</b> Elige el tipo de documento</div><select id="tdoc-cat" data-keep>'+catOpts("",true)+'</select>'+
-      '<div class="step" style="margin-top:.8rem"><b>3</b> Elige el archivo (máx. 4 MB)</div><input id="tdoc" type="file" data-change="tdoc" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx"></div>';
+      '<div class="step" style="margin-top:.8rem"><b>2</b> Pulsa el botón del documento que vas a subir (máx. 4 MB)</div>'+upBtns("tdoc")+'</div>';
   })();
   if(past.length){
     html+='<div class="row" style="margin-top:1.2rem"><button class="btn sm" data-act="togglePast">'+(S.showPast?"Ocultar":"Ver")+' sesiones anteriores ('+past.length+')</button></div>';
@@ -889,6 +896,11 @@ function guessCat(n){
   return "otro";
 }
 function docCat(x){return x.cat&&docLabel(x.cat)!=="OTRO DOCUMENTO"||x.cat==="otro"?x.cat:guessCat(x.name);}
+function upBtns(act){
+  var acc='.pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx',L=[["valoracion","📊","Composición corporal"],["parq","📋","PAR-Q"],["prescripcion","🏋️","Prescripción"]];
+  return '<div class="upbtns">'+L.map(function(c){return '<label class="upbtn"><input type="file" class="upin" data-change="'+act+'" data-cat="'+c[0]+'" accept="'+acc+'"><span class="upic" aria-hidden="true">'+c[1]+'</span><span>'+c[2]+'</span></label>';}).join("")+'</div>'+
+    '<label class="small muted upother"><input type="file" class="upin" data-change="'+act+'" data-cat="otro" accept="'+acc+'">¿Es otro tipo de documento? <u>Súbelo aquí</u></label>';
+}
 function catOpts(sel,blank){var o=blank?'<option value="">Elige el tipo…</option>':"";DOC_CATS.forEach(function(c){o+='<option value="'+c[0]+'"'+(sel===c[0]?" selected":"")+'>'+c[1]+'</option>';});return o;}
 function starsTxt(n){var s="";for(var i=1;i<=5;i++)s+=i<=n?"★":"☆";return s;}
 function shortD(s){var p=s.split("-");return Number(p[2])+"/"+Number(p[1]);}
@@ -1092,15 +1104,23 @@ function vFicha(){
   // Documentos
   html+='<div class="card docs-card"><h3>📁 Documentos</h3><p class="muted small" style="margin-top:0">Aquí se guardan la valoración, el cuestionario PAR-Q y las rutinas que generan en la app MonasFIT Prescribe.</p>';
   if(!(f.docs||[]).length)html+='<p class="muted small">No hay documentos.</p>';
-  (f.docs||[]).forEach(function(x){
-    var dc=docCat(x);
-    html+='<div class="doc-row dc-'+esc(dc)+'"><span class="doc-ic" aria-hidden="true">'+docIcon(x,dc)+'</span><div class="what"><span class="dc-chip">'+docLabel(dc)+'</span><div class="small muted">'+esc(fmtShort(x.at))+' · '+fmtSize(x.size)+'</div>'+
+  var docRow=function(x,dc,latest){
+    return '<div class="doc-row dc-'+esc(dc)+'"><span class="doc-ic" aria-hidden="true">'+docIcon(x,dc)+'</span><div class="what">'+(latest?'<span class="dc-chip">Último</span> ':'')+'<strong class="small">'+esc(fmtShort(x.at))+'</strong><div class="small muted">'+esc(x.name)+' · '+fmtSize(x.size)+'</div>'+
       (ro?"":'<select class="docsel" data-change="docCat" data-id="'+esc(x.id)+'" aria-label="Cambiar el tipo de documento">'+catOpts("",false).replace('<option value="valoracion">','<option value="" selected>Cambiar tipo…</option><option value="valoracion">')+'</select>')+'</div><div class="row">'+
       '<button class="btn sm primary" data-act="fDown" data-id="'+esc(x.id)+'">⬇ Descargar</button>'+
       (ro?"":(S.confirmDoc===x.id?'<button class="btn sm danger" data-act="fDelDocYes" data-id="'+esc(x.id)+'">Borrar</button><button class="btn sm" data-act="fDelDocNo">No</button>':'<button class="btn sm" data-act="fDelDoc" data-id="'+esc(x.id)+'">Borrar</button>'))+'</div></div>';
+  };
+  var GR=[["valoracion","Valoraciones corporales"],["parq","PAR-Q"],["prescripcion","Prescripciones"],["otro","Otros documentos"]];
+  S.docOpen=S.docOpen||{};
+  GR.forEach(function(g){
+    var L=(f.docs||[]).filter(function(x){return docCat(x)===g[0];}).sort(function(a,b){return b.at-a.at;});
+    if(!L.length)return;
+    var open=!!S.docOpen[g[0]]||S.confirmDoc&&L.some(function(x){return x.id===S.confirmDoc;});
+    html+='<div class="dgrp"><button class="dgrp-h" data-act="docToggle" data-c="'+g[0]+'" aria-expanded="'+open+'"><span class="dgrp-t"><strong>'+g[1]+'</strong> <span class="muted small">('+L.length+') · último: '+esc(fmtShort(L[0].at))+'</span></span><span class="dgrp-a" aria-hidden="true">'+(open?"▲":"▼")+'</span></button>'+
+      (open?'<div class="dgrp-b">'+L.map(function(x,i){return docRow(x,g[0],i===0);}).join("")+'</div>':'')+'</div>';
   });
-  if(!ro)html+='<div class="upl"><h4 style="margin:0 0 .4rem">⬆ Subir un documento</h4><div class="step"><b>1</b> Elige el tipo de documento</div><select id="fdoc-cat" data-keep>'+catOpts("",true)+'</select><div class="step" style="margin-top:.8rem"><b>2</b> Elige el archivo</div><input id="fdoc" type="file" data-change="fdoc" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx">'+
-    '<p class="muted small" style="margin:.5rem 0 0">PDF, imagen, txt, Word o Excel. Máximo 4 MB cada uno. Se sube al elegir el archivo.</p></div></div>';
+  if(!ro)html+='<div class="upl"><h4 style="margin:0 0 .4rem">⬆ Subir un documento</h4><div class="step">Pulsa el botón del documento que vas a subir</div>'+upBtns("fdoc")+
+    '<p class="muted small" style="margin:.5rem 0 0">PDF, imagen, txt, Word o Excel. Máximo 4 MB cada uno. Se sube al elegir el archivo, en el tipo del botón que has pulsado.</p></div></div>';
   if(d.role==="key")html+='<div class="row" style="margin:1rem 0"><button class="btn" data-act="fLogout">Cerrar mi ficha en este dispositivo</button></div>';
   return html;
 }
@@ -1798,6 +1818,7 @@ var actions={
     var list=(S.fdata.ficha.valoraciones||[]).concat([v]);
     run(async function(){var r=await api("ficha",{method:"POST",headers:fHeaders(k),body:{tkey:k,valoraciones:list,entrevista:S.fdata.ficha.entrevista}});S.fdata.ficha=r.ficha;S.noRestore=true;},"Medición guardada.");
   },
+  docToggle:function(d){S.docOpen=S.docOpen||{};S.docOpen[d.c]=!S.docOpen[d.c];S.noRestore=true;render();},
   rankTab:function(d){S.rankTab=d.t==='pr'?'pr':'eq';S.noRestore=true;render();},
   rankOpen:function(){S.rankOpen=true;S.noRestore=true;render();},
   atecaOpen:function(){S.atecaOpen=true;S.noRestore=true;render();},
@@ -2012,8 +2033,7 @@ var changes={
   tCourse:function(el){var k=el.dataset.k,v=el.value.trim().slice(0,12);run(async function(){if(S.teachers[k])S.teachers[k].course=v;await saveColl("teachers");},"Curso actualizado.");},
   fdoc:function(el){
     var f=el.files&&el.files[0],k=S.fk;if(!f||!k)return;
-    var cat=val("fdoc-cat");
-    if(!cat){el.value="";say("Elige primero el tipo de documento (valoración corporal, PAR-Q o prescripción).","err");render();return;}
+    var cat=el.dataset.cat;
     if(f.size>4*1024*1024){el.value="";say("El archivo pesa más de 4 MB.","err");render();return;}
     run(async function(){
       var buf=await f.arrayBuffer();var tn=await tnRead(f,k,cat);
@@ -2023,9 +2043,8 @@ var changes={
   },
   tdoc:function(el){
     var f=el.files&&el.files[0];if(!f)return;
-    var k=val("tdoc-t"),cat=val("tdoc-cat");
-    if(!k){el.value="";say("Elige primero al profesor.","err");render();return;}
-    if(!cat){el.value="";say("Elige primero el tipo de documento (valoración corporal, PAR-Q o prescripción).","err");render();return;}
+    var k=val("tdoc-t"),cat=el.dataset.cat;
+    if(!k){el.value="";say("Elige primero al profesor (paso 1) y vuelve a pulsar el botón.","err");render();return;}
     if(f.size>4*1024*1024){el.value="";say("El archivo pesa más de 4 MB.","err");render();return;}
     var who=S.teachers[k]?S.teachers[k].name:"";
     run(async function(){
