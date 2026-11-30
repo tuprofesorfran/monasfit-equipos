@@ -359,11 +359,11 @@ main .rv-top{flex-wrap:wrap;gap:.2rem}main .rv-top h2{width:100%;font-size:1.45r
 .docs-card{border-left:5px solid var(--accent)}
 .doc-row{display:flex;gap:.7rem;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:.65rem .75rem;margin:.55rem 0}
 .doc-row .what{flex:1;min-width:150px}.doc-ic{font-size:2rem;line-height:1;width:2.4rem;text-align:center}
-.dgrp{margin:.5rem 0;border:1px solid rgba(0,0,0,.12);border-radius:12px;overflow:hidden}
-.dgrp-h{display:flex;width:100%;align-items:center;justify-content:space-between;gap:.6rem;padding:.7rem .8rem;border:0;background:rgba(0,0,0,.04);font:inherit;color:inherit;text-align:left;cursor:pointer}
+.dgrp{margin:.5rem 0;border:2px solid var(--dc,rgba(0,0,0,.12));border-radius:12px;overflow:hidden}
+.dgrp-h{display:flex;width:100%;align-items:center;justify-content:space-between;gap:.6rem;padding:.7rem .8rem;border:0;background:rgba(var(--dc-rgb,0,0,0),.16);border-left:8px solid var(--dc,transparent);font:inherit;color:inherit;text-align:left;cursor:pointer}
 .dgrp-t{min-width:0}.dgrp-b{padding:.3rem .5rem .5rem}
 .upbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-top:.5rem}
-.upbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;padding:.8rem .3rem;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;font-size:.82rem;text-align:center;cursor:pointer;min-height:5rem}
+.upbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;padding:.8rem .3rem;border-radius:12px;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.82rem;text-align:center;cursor:pointer;min-height:5rem;box-shadow:0 2px 0 rgba(0,0,0,.18)}
 .upbtn:focus-within{outline:3px solid #fac775;outline-offset:2px}.upic{font-size:1.5rem;line-height:1}
 .upin{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .upother{display:block;margin-top:.6rem;cursor:pointer}.upl{position:relative}
@@ -380,7 +380,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
-/* v1.49.1 Documentos agrupados por tipo con desplegable */
+/* v1.49.2 Colores por tipo de documento */
 /* v1.47.0 Documentos al correo del profesor */
 /* v1.46.3 VE solo en franjas sin valoración */
 /* v1.46.2 Listado de profesorado */
@@ -898,7 +898,7 @@ function guessCat(n){
 function docCat(x){return x.cat&&docLabel(x.cat)!=="OTRO DOCUMENTO"||x.cat==="otro"?x.cat:guessCat(x.name);}
 function upBtns(act){
   var acc='.pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx',L=[["valoracion","📊","Composición corporal"],["parq","📋","PAR-Q"],["prescripcion","🏋️","Prescripción"]];
-  return '<div class="upbtns">'+L.map(function(c){return '<label class="upbtn"><input type="file" class="upin" data-change="'+act+'" data-cat="'+c[0]+'" accept="'+acc+'"><span class="upic" aria-hidden="true">'+c[1]+'</span><span>'+c[2]+'</span></label>';}).join("")+'</div>'+
+  return '<div class="upbtns">'+L.map(function(c){return '<label class="upbtn dc-'+c[0]+'"><input type="file" class="upin" data-change="'+act+'" data-cat="'+c[0]+'" accept="'+acc+'"><span class="upic" aria-hidden="true">'+c[1]+'</span><span>'+c[2]+'</span></label>';}).join("")+'</div>'+
     '<label class="small muted upother"><input type="file" class="upin" data-change="'+act+'" data-cat="otro" accept="'+acc+'">¿Es otro tipo de documento? <u>Súbelo aquí</u></label>';
 }
 function catOpts(sel,blank){var o=blank?'<option value="">Elige el tipo…</option>':"";DOC_CATS.forEach(function(c){o+='<option value="'+c[0]+'"'+(sel===c[0]?" selected":"")+'>'+c[1]+'</option>';});return o;}
@@ -1116,7 +1116,7 @@ function vFicha(){
     var L=(f.docs||[]).filter(function(x){return docCat(x)===g[0];}).sort(function(a,b){return b.at-a.at;});
     if(!L.length)return;
     var open=!!S.docOpen[g[0]]||S.confirmDoc&&L.some(function(x){return x.id===S.confirmDoc;});
-    html+='<div class="dgrp"><button class="dgrp-h" data-act="docToggle" data-c="'+g[0]+'" aria-expanded="'+open+'"><span class="dgrp-t"><strong>'+g[1]+'</strong> <span class="muted small">('+L.length+') · último: '+esc(fmtShort(L[0].at))+'</span></span><span class="dgrp-a" aria-hidden="true">'+(open?"▲":"▼")+'</span></button>'+
+    html+='<div class="dgrp dc-'+g[0]+'"><button class="dgrp-h" data-act="docToggle" data-c="'+g[0]+'" aria-expanded="'+open+'"><span class="dgrp-t"><strong>'+g[1]+'</strong> <span class="muted small">('+L.length+') · último: '+esc(fmtShort(L[0].at))+'</span></span><span class="dgrp-a" aria-hidden="true">'+(open?"▲":"▼")+'</span></button>'+
       (open?'<div class="dgrp-b">'+L.map(function(x,i){return docRow(x,g[0],i===0);}).join("")+'</div>':'')+'</div>';
   });
   if(!ro)html+='<div class="upl"><h4 style="margin:0 0 .4rem">⬆ Subir un documento</h4><div class="step">Pulsa el botón del documento que vas a subir</div>'+upBtns("fdoc")+
