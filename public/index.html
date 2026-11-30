@@ -262,6 +262,39 @@ main .rv-top{flex-wrap:wrap;gap:.2rem}main .rv-top h2{width:100%;font-size:1.45r
 .rk-tab.on{opacity:1;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.2)}
 .rk-tab.on.rk-eq{background:linear-gradient(160deg,#2f6fd0,#2459a8)}.rk-tab.on.rk-pr{background:linear-gradient(160deg,#3d9a4e,#2f7a3d)}
 .rk-tab:focus-visible{outline:3px solid #fac775;outline-offset:2px}
+
+.sheet.arcade{background:#0a0a14;color:#fff;border:3px solid #fff;border-bottom:0;border-radius:0;font-family:'Press Start 2P',ui-monospace,monospace}
+.arcade .arc-title{text-align:center;font-size:clamp(15px,5vw,22px);color:#f2c230;margin:.4rem 0 .5rem;line-height:1.4}
+.arcade .arc-sub{text-align:center;font-size:9px;color:#6fe0ff;margin:0 0 .9rem}
+.arcade .rk-tabs{gap:.4rem;margin:0 0 .8rem}
+.arcade .rk-tab{border:2px solid #444;border-radius:0;background:transparent;color:#8a8aa0;font-family:inherit;font-size:9px;padding:.6rem .2rem;box-shadow:none;opacity:1;transform:none}
+.arcade .rk-tab.on{color:#fff;border-color:#fff;box-shadow:none}
+.arcade .rk-tab.on.rk-eq{background:#2f6fd0}.arcade .rk-tab.on.rk-pr{background:#2f7a3d}
+.arcade .rk-ic{font-size:1.2rem}
+.arcade .card{background:transparent;border:0;box-shadow:none;padding:0;margin:0;color:#fff;border-radius:0}
+.arcade .card h3,.arcade .card h4{font-family:inherit;font-size:10px;color:#f2c230;line-height:1.6;letter-spacing:0;margin:.2rem 0 .5rem}
+.arcade .muted,.arcade .small{color:#b9bccd;font-family:var(--font,Inter,system-ui,sans-serif)}
+.arcade .btn{border-radius:0;border:2px solid #fff;background:transparent;color:#fff;font-family:inherit;font-size:9px;box-shadow:none}
+.arcade .btn.primary{background:#2f6fd0}
+.arc-row{display:flex;align-items:center;gap:.6rem;padding:.65rem .6rem;margin:0 0 .4rem;background:#1b1b2e;border-left:6px solid #888;min-width:0}
+.arc-row.a1{border-left-color:#f2c230}.arc-row.a2{border-left-color:#c9ced8}.arc-row.a3{border-left-color:#e8872a}
+.arc-row.mine{outline:2px solid #6fe0ff}
+.arc-pos{min-width:3.1rem;font-size:11px;color:#888}
+.a1 .arc-pos{color:#f2c230}.a2 .arc-pos{color:#c9ced8}.a3 .arc-pos{color:#e8872a}
+.arc-nm{flex:1;min-width:0;font-size:10px;line-height:1.5;color:#fff}
+.arc-nm small,.arc-sc small{display:block;font-family:Inter,system-ui,sans-serif;font-size:11px;color:#b9bccd;margin-top:.2rem;overflow-wrap:anywhere}
+.arc-sc{font-size:10px;color:#f2c230;white-space:nowrap;text-align:right}.arc-sc small{display:inline;margin:0}
+.a1 .arc-nm::after{content:" ♛";color:#f2c230}
+.arcade .rk-row{border-top:1px solid #2c2c44;color:#fff}.arcade .rk-m{border-radius:0;background:#444;color:#fff;font-family:inherit;font-size:9px}
+.arcade .rk-m1{background:#f2c230;color:#2b2205}.arcade .rk-m2{background:#c9ced8;color:#1b1b2e}.arcade .rk-m3{background:#e8872a;color:#2b1a05}
+.arcade .rk-me{background:#1b1b2e;color:#6fe0ff;border-radius:0;font-size:10px;line-height:1.6;font-family:inherit}.arcade .rk-none{opacity:1;color:#b9bccd}
+.arcade .rk-cat h4{color:#f2c230}
+.arcade .checkbox,.arcade label{color:#fff}
+.arc-foot{text-align:center;font-size:9px;color:#6fe0ff;margin:1rem 0 .7rem;animation:arcb 1.1s steps(2,jump-none) infinite}
+@keyframes arcb{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.arc-foot{animation:none}}
+.arc-close{display:block;width:100%;background:transparent;border:2px solid #fff;color:#fff;font-family:inherit;font-size:10px;padding:.8rem;cursor:pointer}
+.arc-close:hover,.arc-close:focus-visible{background:#fff;color:#0a0a14;outline:none}
 .rk-cat{margin:.6rem 0 .9rem}.rk-cat h4{margin:.1rem 0 .3rem;font-size:.95rem}
 .rk-row{display:flex;align-items:center;gap:.6rem;padding:.3rem 0;border-top:1px solid var(--line,rgba(0,0,0,.08))}.rk-cat .rk-row:first-of-type{border-top:0}
 .rk-m{width:1.6rem;height:1.6rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;flex:none;background:#d3d1c7;color:#2c2c2a}
@@ -386,6 +419,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
+/* v1.50.0 HALL OF FAME estilo recreativa */
 /* v1.49.5 Pestañas de ranking: iconos y cabecera */
 /* v1.49.4 Pestañas de ranking mejoradas */
 /* v1.49.3 Títulos en mayúscula */
@@ -1004,7 +1038,7 @@ function vFab(){
   var h='<button class="fab" data-act="rankOpen" aria-label="Ver el ranking de equipos"><span class="fab-i" aria-hidden="true">🏆</span><span class="fab-t">Ranking'+(lead?'<small>Líder: equipo '+lead.team+'</small>':'<small>¡Puntúa y sube!</small>')+'</span></button>';
   if(S.aboutOpen)h+=vAbout();
   if(S.atecaOpen)h+=vAteca();
-  if(S.rankOpen)h+='<div class="sheet-bg" data-act="rankClose"><div class="sheet" role="dialog" aria-modal="true" aria-label="Rankings"><div class="rk-top"><button class="btn sm" data-act="rankClose">Cerrar ✕</button></div>'+vRankTabs()+(S.rankTab==="pr"?vRankTeachers():vRanking())+'</div></div>';
+  if(S.rankOpen)h+='<div class="sheet-bg" data-act="rankClose"><div class="sheet arcade" role="dialog" aria-modal="true" aria-label="Hall of Fame"><div class="arc-title">HALL OF FAME</div><div class="arc-sub">MONASFIT · AULA ATECA</div>'+vRankTabs()+(S.rankTab==="pr"?vRankTeachers():vArcade())+'<div class="arc-foot">¿PODRÁS SUPERARLOS?</div><button class="arc-close" data-act="rankClose">CERRAR</button></div></div>';
   return h;
 }
 function rankSub(r){
@@ -1029,9 +1063,21 @@ function vRanking(){
   if(none.length)html+='<p class="muted small" style="margin-bottom:0">Aún sin valoraciones: equipo'+(none.length>1?"s ":" ")+none.join(", ")+'.</p>';
   return html+'</div>';
 }
+function vArcade(){
+  var R=S.ranking||[],ord=["1ST","2ND","3RD"];
+  var h='<div class="card"><p class="muted small" style="margin-top:0">Nota = media de lo que puntúa el profesorado en las valoraciones y en los entrenamientos (a partes iguales).</p>';
+  if(!R.length)return h+'<p class="muted small">Todavía no hay valoraciones. En cuanto el profesorado puntúe, aparecerá aquí la clasificación.</p></div>';
+  R.forEach(function(r,i){
+    var m=membersOf(r.team);
+    h+='<div class="arc-row a'+(i<3?i+1:"n")+(S.team===r.team?" mine":"")+'"><span class="arc-pos">'+(i<3?ord[i]:(i+1)+"TH")+'</span><span class="arc-nm">EQUIPO '+r.team+(m?'<small>'+esc(m)+'</small>':"")+'</span><span class="arc-sc">★ '+String(Math.round(r.avg*10)/10).replace(".",",")+' <small>('+r.n+')</small></span></div>';
+  });
+  var none=[];for(var t=1;t<=TEAMS;t++)if(!R.some(function(r){return r.team===t;}))none.push(t);
+  if(none.length)h+='<p class="muted small" style="margin-bottom:0">Aún sin valoraciones: equipo'+(none.length>1?"s ":" ")+none.join(", ")+'.</p>';
+  return h+'</div>';
+}
 function vRankTabs(){
   var t=S.rankTab==="pr"?"pr":"eq";
-  return '<div class="rk-tabs" role="tablist"><button role="tab" aria-selected="'+(t==="eq")+'" class="rk-tab rk-eq'+(t==="eq"?" on":"")+'" data-act="rankTab" data-t="eq"><span class="rk-ic" aria-hidden="true">🎓</span><span>RANKING ALUMNADO</span></button><button role="tab" aria-selected="'+(t==="pr")+'" class="rk-tab rk-pr'+(t==="pr"?" on":"")+'" data-act="rankTab" data-t="pr"><span class="rk-ic" aria-hidden="true">🧑‍🏫</span><span>RANKING PROFESORADO</span></button></div>';
+  return '<div class="rk-tabs" role="tablist"><button role="tab" aria-selected="'+(t==="eq")+'" class="rk-tab rk-eq'+(t==="eq"?" on":"")+'" data-act="rankTab" data-t="eq"><span class="rk-ic" aria-hidden="true">🎓</span><span>ALUMNADO</span></button><button role="tab" aria-selected="'+(t==="pr")+'" class="rk-tab rk-pr'+(t==="pr"?" on":"")+'" data-act="rankTab" data-t="pr"><span class="rk-ic" aria-hidden="true">🧑‍🏫</span><span>PROFESORADO</span></button></div>';
 }
 function vRankTeachers(){
   if(S.admin)return vRankAdmin();
