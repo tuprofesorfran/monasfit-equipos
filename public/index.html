@@ -253,9 +253,15 @@ main .rv-top{flex-wrap:wrap;gap:.2rem}main .rv-top h2{width:100%;font-size:1.45r
 .sess.done{position:relative;border-left-color:#3B6D11;background:linear-gradient(0deg,rgba(59,109,17,.12),rgba(59,109,17,.12)),var(--surface)}
 .sess.done.today{background:linear-gradient(0deg,rgba(59,109,17,.12),rgba(59,109,17,.12)),var(--surface)}
 .sess.done>div{opacity:.62}
-.rk-tabs{display:flex;gap:.4rem;margin:.6rem 0 .6rem;padding:.25rem;border-radius:12px;background:rgba(0,0,0,.06)}
-.rk-tab{flex:1;min-width:0;border:0;border-radius:9px;padding:.55rem .4rem;font:inherit;font-weight:600;font-size:.85rem;background:transparent;color:inherit;cursor:pointer}
-.rk-tab.on.rk-eq{background:#2459a8;color:#fff}.rk-tab.on.rk-pr{background:#2f7a3d;color:#fff}
+.rk-top{display:flex;justify-content:flex-end}
+.rk-ttl{margin:0;font-size:1.25rem;letter-spacing:.06em}
+.rk-tabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.7rem 0 .8rem}
+.rk-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;min-width:0;border:2px solid transparent;border-radius:14px;padding:.6rem .4rem;font:inherit;font-weight:800;font-size:.8rem;letter-spacing:.05em;line-height:1.15;text-align:center;background:rgba(0,0,0,.06);color:inherit;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.rk-ic{font-size:1.4rem;line-height:1}
+.rk-tab:not(.on){opacity:.75}.rk-tab:hover{transform:translateY(-1px)}
+.rk-tab.on{opacity:1;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.rk-tab.on.rk-eq{background:linear-gradient(160deg,#2f6fd0,#2459a8)}.rk-tab.on.rk-pr{background:linear-gradient(160deg,#3d9a4e,#2f7a3d)}
+.rk-tab:focus-visible{outline:3px solid #fac775;outline-offset:2px}
 .rk-cat{margin:.6rem 0 .9rem}.rk-cat h4{margin:.1rem 0 .3rem;font-size:.95rem}
 .rk-row{display:flex;align-items:center;gap:.6rem;padding:.3rem 0;border-top:1px solid var(--line,rgba(0,0,0,.08))}.rk-cat .rk-row:first-of-type{border-top:0}
 .rk-m{width:1.6rem;height:1.6rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;flex:none;background:#d3d1c7;color:#2c2c2a}
@@ -380,6 +386,8 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
+/* v1.49.5 Pestañas de ranking: iconos y cabecera */
+/* v1.49.4 Pestañas de ranking mejoradas */
 /* v1.49.3 Títulos en mayúscula */
 /* v1.49.2 Colores por tipo de documento */
 /* v1.47.0 Documentos al correo del profesor */
@@ -996,7 +1004,7 @@ function vFab(){
   var h='<button class="fab" data-act="rankOpen" aria-label="Ver el ranking de equipos"><span class="fab-i" aria-hidden="true">🏆</span><span class="fab-t">Ranking'+(lead?'<small>Líder: equipo '+lead.team+'</small>':'<small>¡Puntúa y sube!</small>')+'</span></button>';
   if(S.aboutOpen)h+=vAbout();
   if(S.atecaOpen)h+=vAteca();
-  if(S.rankOpen)h+='<div class="sheet-bg" data-act="rankClose"><div class="sheet" role="dialog" aria-modal="true" aria-label="Rankings"><button class="btn sm sheet-x" data-act="rankClose">Cerrar ✕</button>'+vRankTabs()+(S.rankTab==="pr"?vRankTeachers():vRanking())+'</div></div>';
+  if(S.rankOpen)h+='<div class="sheet-bg" data-act="rankClose"><div class="sheet" role="dialog" aria-modal="true" aria-label="Rankings"><div class="rk-top"><button class="btn sm" data-act="rankClose">Cerrar ✕</button></div>'+vRankTabs()+(S.rankTab==="pr"?vRankTeachers():vRanking())+'</div></div>';
   return h;
 }
 function rankSub(r){
@@ -1023,7 +1031,7 @@ function vRanking(){
 }
 function vRankTabs(){
   var t=S.rankTab==="pr"?"pr":"eq";
-  return '<div class="rk-tabs" role="tablist"><button role="tab" aria-selected="'+(t==="eq")+'" class="rk-tab rk-eq'+(t==="eq"?" on":"")+'" data-act="rankTab" data-t="eq">👥 Equipos del alumnado</button><button role="tab" aria-selected="'+(t==="pr")+'" class="rk-tab rk-pr'+(t==="pr"?" on":"")+'" data-act="rankTab" data-t="pr">🏅 Profesorado</button></div>';
+  return '<div class="rk-tabs" role="tablist"><button role="tab" aria-selected="'+(t==="eq")+'" class="rk-tab rk-eq'+(t==="eq"?" on":"")+'" data-act="rankTab" data-t="eq"><span class="rk-ic" aria-hidden="true">🎓</span><span>RANKING ALUMNADO</span></button><button role="tab" aria-selected="'+(t==="pr")+'" class="rk-tab rk-pr'+(t==="pr"?" on":"")+'" data-act="rankTab" data-t="pr"><span class="rk-ic" aria-hidden="true">🧑‍🏫</span><span>RANKING PROFESORADO</span></button></div>';
 }
 function vRankTeachers(){
   if(S.admin)return vRankAdmin();
