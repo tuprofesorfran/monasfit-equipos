@@ -380,6 +380,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
+/* v1.49.3 Títulos en mayúscula */
 /* v1.49.2 Colores por tipo de documento */
 /* v1.47.0 Documentos al correo del profesor */
 /* v1.46.3 VE solo en franjas sin valoración */
@@ -1102,7 +1103,7 @@ function vFicha(){
   if(d.role==="key")html+=vRank(d)+vRate(d);
 
   // Documentos
-  html+='<div class="card docs-card"><h3>📁 Documentos</h3><p class="muted small" style="margin-top:0">Aquí se guardan la valoración, el cuestionario PAR-Q y las rutinas que generan en la app MonasFIT Prescribe.</p>';
+  html+='<div class="card docs-card"><h3>📁 DOCUMENTOS SUBIDOS</h3><p class="muted small" style="margin-top:0">Aquí se guardan la valoración, el cuestionario PAR-Q y las rutinas que generan en la app MonasFIT Prescribe.</p>';
   if(!(f.docs||[]).length)html+='<p class="muted small">No hay documentos.</p>';
   var docRow=function(x,dc,latest){
     return '<div class="doc-row dc-'+esc(dc)+'"><span class="doc-ic" aria-hidden="true">'+docIcon(x,dc)+'</span><div class="what">'+(latest?'<span class="dc-chip">Último</span> ':'')+'<strong class="small">'+esc(fmtShort(x.at))+'</strong><div class="small muted">'+esc(x.name)+' · '+fmtSize(x.size)+'</div>'+
@@ -1119,7 +1120,7 @@ function vFicha(){
     html+='<div class="dgrp dc-'+g[0]+'"><button class="dgrp-h" data-act="docToggle" data-c="'+g[0]+'" aria-expanded="'+open+'"><span class="dgrp-t"><strong>'+g[1]+'</strong> <span class="muted small">('+L.length+') · último: '+esc(fmtShort(L[0].at))+'</span></span><span class="dgrp-a" aria-hidden="true">'+(open?"▲":"▼")+'</span></button>'+
       (open?'<div class="dgrp-b">'+L.map(function(x,i){return docRow(x,g[0],i===0);}).join("")+'</div>':'')+'</div>';
   });
-  if(!ro)html+='<div class="upl"><h4 style="margin:0 0 .4rem">⬆ Subir un documento</h4><div class="step">Pulsa el botón del documento que vas a subir</div>'+upBtns("fdoc")+
+  if(!ro)html+='<div class="upl"><h4 style="margin:0 0 .4rem">⬆ SUBIR UN DOCUMENTO</h4><div class="step">Pulsa el botón del documento que vas a subir</div>'+upBtns("fdoc")+
     '<p class="muted small" style="margin:.5rem 0 0">PDF, imagen, txt, Word o Excel. Máximo 4 MB cada uno. Se sube al elegir el archivo, en el tipo del botón que has pulsado.</p></div></div>';
   if(d.role==="key")html+='<div class="row" style="margin:1rem 0"><button class="btn" data-act="fLogout">Cerrar mi ficha en este dispositivo</button></div>';
   return html;
