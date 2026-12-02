@@ -1189,6 +1189,10 @@ async function fichaRoutes(route, req, url, admin) {
       return json({ ok: true, tanita: tn ? "ok" : "no" });
     });
   }
+  if (route === "ranking-top" && req.method === "GET") {
+    const v = await rankView("", false);
+    return json({ cats: v.cats.map((c) => ({ id: c.id, title: c.title, top: c.top })), n: v.n, at: v.at });
+  }
   if (route === "ranking" && req.method === "GET") {
     const tkey = q("tkey");
     if (admin) return json({ participating: true, admin: true, ...(await rankView("", true)) });

@@ -419,6 +419,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
+/* v1.51.0 Podio del profesorado visible para todos en el HALL OF FAME */
 /* v1.50.3 HALL OF FAME posiciones grandes */
 /* v1.50.2 HALL OF FAME letra aún más grande */
 /* v1.50.1 HALL OF FAME letra más grande */
@@ -989,7 +990,7 @@ function vRank(d){
   var f=d.ficha||{},on=!!(f.rank&&f.rank.on);
   var h='<div class="card"><h3>🏅 Ranking MonasFIT del profesorado</h3>';
   if(!on){
-    return h+'<p class="small" style="margin-top:0">Participa en el ranking del proyecto: <strong>más masa muscular ganada, más grasa reducida, más entrenamientos realizados y más constancia</strong>. Se calcula con los PDF de la báscula que sube el alumnado. Salen solo los tres primeros de cada categoría, <strong>sin cifras</strong>, y únicamente las personas que participan. Puedes darte de baja cuando quieras.</p>'+
+    return h+'<p class="small" style="margin-top:0">Participa en el ranking del profesorado: <strong>más masa muscular ganada, más grasa reducida, más entrenamientos realizados y más constancia</strong>. Se calcula con los PDF de la báscula que sube el alumnado. Los tres primeros de cada categoría salen en el HALL OF FAME de la app, que puede ver todo el mundo, <strong>solo con el nombre y sin cifras</strong>. Puedes darte de baja cuando quieras.</p>'+
       '<div class="row"><button class="btn primary" data-act="rankOpt" data-on="1"'+(S.busy?" disabled":"")+'>Quiero participar</button></div></div>';
   }
   if(!S.rank&&!S.rankReq){S.rankReq=true;var kk=S.fk;setTimeout(function(){api("ranking?tkey="+encodeURIComponent(kk),{headers:fHeaders(kk)}).then(function(r){S.rank=r;render();}).catch(function(){S.rank={err:true};render();});},0);}
@@ -1082,10 +1083,24 @@ function vRankTabs(){
   var t=S.rankTab==="pr"?"pr":"eq";
   return '<div class="rk-tabs" role="tablist"><button role="tab" aria-selected="'+(t==="eq")+'" class="rk-tab rk-eq'+(t==="eq"?" on":"")+'" data-act="rankTab" data-t="eq"><span class="rk-ic" aria-hidden="true">🎓</span><span>ALUMNADO</span></button><button role="tab" aria-selected="'+(t==="pr")+'" class="rk-tab rk-pr'+(t==="pr"?" on":"")+'" data-act="rankTab" data-t="pr"><span class="rk-ic" aria-hidden="true">🧑‍🏫</span><span>PROFESORADO</span></button></div>';
 }
+function vRankPub(){
+  if(!S.rankP&&!S.rankPReq){S.rankPReq=true;api("ranking-top").then(function(r){S.rankP=r;render();}).catch(function(){S.rankP={err:true};render();});}
+  var h='<div class="card">';
+  if(!S.rankP)return h+'<p class="muted small">Cargando…</p></div>';
+  if(S.rankP.err||!S.rankP.cats)return h+'<p class="muted small">No se pudo cargar. Inténtalo más tarde.</p></div>';
+  var ord=["1ST","2ND","3RD"];
+  S.rankP.cats.forEach(function(c){
+    h+='<h4>'+esc(c.title)+'</h4>';
+    if(!c.top.length)h+='<p class="muted small" style="margin:.2rem 0 .8rem">Todavía no hay datos suficientes.</p>';
+    c.top.forEach(function(t){h+='<div class="arc-row a'+Math.min(t.pos,3)+'"><span class="arc-pos">'+ord[Math.min(t.pos,3)-1]+'</span><span class="arc-nm">'+esc(t.name)+'</span></div>';});
+  });
+  return h+'<p class="muted small" style="margin-bottom:0">Solo aparece el profesorado que se ha apuntado. Sin cifras.</p></div>';
+}
 function vRankTeachers(){
   if(S.admin)return vRankAdmin();
-  if(S.fk&&S.fdata&&S.fdata.role==="key")return vRank(S.fdata);
-  return '<div class="card"><h3>🏅 Ranking del profesorado</h3><p class="muted small" style="margin:0">Si eres profesor, entra en tu ficha (pestaña Profesorado, con tu clave personal) y apúntate para participar y ver el podio.</p></div>';
+  var key=S.fk&&S.fdata&&S.fdata.role==="key",on=key&&S.fdata.ficha&&S.fdata.ficha.rank&&S.fdata.ficha.rank.on;
+  if(on)return vRank(S.fdata);
+  return vRankPub()+(key?vRank(S.fdata):'<div class="card"><p class="muted small" style="margin:.8rem 0 0">Si eres profesor, entra en tu ficha (pestaña Profesorado, con tu clave personal) para apuntarte al ranking.</p></div>');
 }
 function vRankAdmin(){
   var h='<div class="card"><h3>🏅 Ranking del profesorado</h3>';
@@ -1264,7 +1279,7 @@ function mailLogCard(){
 function noticeSeen(n){try{var m=JSON.parse(lsGet("monasfit.notices")||"{}");return m[n.id]===n.at;}catch(e){return false;}}
 function vNews(){
   if(S.admin||lsGet("monasfit.news.rank"))return "";
-  return '<section class="notice" role="note" aria-label="Novedad"><h3>🏆 Novedad: Ranking MonasFIT</h3><p>Ya puedes participar en el ranking del proyecto: quién gana más masa muscular, pierde más grasa, entrena más y es más constante. Se muestra solo el podio, <strong>sin cifras</strong>, y <strong>solo si tú lo aceptas</strong> desde tu ficha, en la pestaña Profesorado. Puedes darte de baja cuando quieras.</p><div class="row"><button class="btn sm primary" data-act="newsGo">Ir a mi ficha</button> <button class="btn sm" data-act="newsOk">Cerrar</button></div></section>';
+  return '<section class="notice" role="note" aria-label="Novedad"><h3>🏆 Novedad: Ranking MonasFIT</h3><p>Ya puedes participar en el ranking del proyecto: quién gana más masa muscular, pierde más grasa, entrena más y es más constante. Salen solo los tres primeros en el HALL OF FAME, con el nombre y <strong>sin cifras</strong>, y <strong>solo si tú lo aceptas</strong> desde tu ficha, en la pestaña Profesorado. Puedes darte de baja cuando quieras.</p><div class="row"><button class="btn sm primary" data-act="newsGo">Ir a mi ficha</button> <button class="btn sm" data-act="newsOk">Cerrar</button></div></section>';
 }
 function vNotices(){
   if(!S.loaded||S.needCode)return "";
@@ -1999,14 +2014,14 @@ var actions={
       S.rankA=null;S.rankAReq=false;S.noRestore=true;S.scanN=tot;
     },function(){return "Listo: he leído "+S.scanN+" valoraciones de la báscula.";});
   },
-  rankARefresh:function(){S.rankA=null;S.rankAReq=false;render();},
+  rankARefresh:function(){S.rankA=null;S.rankAReq=false;S.rankP=null;S.rankPReq=false;render();},
   newsOk:function(){lsSet("monasfit.news.rank","1");render();},
   newsGo:function(){lsSet("monasfit.news.rank","1");S.tab="profesorado";if(location.hash!=="#profesorado")location.hash="#profesorado";render();},
   rankOpt:function(d){
     var k=S.fk,on=d.on==="1";
     run(async function(){var r=await api("rank-opt",{method:"POST",headers:fHeaders(k),body:{tkey:k,on:on}});S.fdata.ficha.rank=r.rank;
       if(on&&window.MFTanita){var f=S.fdata.ficha;var n=await tnBackfill(k,fHeaders(k),f.docs||[],f.tnDone||[]);if(n){var rr=await api("ficha?tkey="+encodeURIComponent(k),{headers:fHeaders(k)});S.fdata.ficha=rr.ficha||S.fdata.ficha;}}
-      S.rank=null;S.rankReq=false;S.noRestore=true;},on?"Ya participas en el ranking. He leído tus valoraciones ya subidas.":"Te has dado de baja del ranking.");
+      S.rank=null;S.rankReq=false;S.rankP=null;S.rankPReq=false;S.rankA=null;S.rankAReq=false;S.noRestore=true;},on?"Ya participas en el ranking. He leído tus valoraciones ya subidas.":"Te has dado de baja del ranking.");
   },
   noticeOk:function(d){var m={};try{m=JSON.parse(lsGet("monasfit.notices")||"{}");}catch(e){}var n=(S.notices||[]).filter(function(x){return x.id===d.id;})[0];if(n){m[n.id]=n.at;lsSet("monasfit.notices",JSON.stringify(m));}render();},
   noticeEdit:function(d){var n=(S.notices||[]).filter(function(x){return x.id===d.id;})[0];if(!n)return;S.noticeForm={id:n.id,title:n.title,text:n.text,level:n.level,from:n.from,to:n.to};S.noRestore=true;render();var el=document.getElementById("nt-title");if(el)el.scrollIntoView({block:"center"});},
