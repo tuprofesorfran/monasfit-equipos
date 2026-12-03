@@ -756,11 +756,18 @@ const scoreOf = (v) => {
 // Equipos que ya han atendido a un profesor: el que lo valora (V) y los que lo han entrenado (E, hasta hoy).
 function rateTeams(t, tkey, bookings) {
   const out = [];
-  if (t && t.valTeam) out.push({ kind: "V", team: t.valTeam, dates: [] });
   const today = madridNow().date;
+  // Equipo que le hizo la valoración: el fijo del profesor o, si aún no consta, el de su primera valoración ya realizada
+  let vteam = t && t.valTeam;
+  if (!vteam) {
+    const first = bookings.filter((b) => b.tkey === tkey && b.type === "V" && b.team && !b.subst && b.date <= today).sort((a, c) => (a.date < c.date ? -1 : a.date > c.date ? 1 : 0))[0];
+    if (first) vteam = first.team;
+  }
+  if (vteam) out.push({ kind: "V", team: vteam, dates: [] });
   const byTeam = new Map();
   for (const b of bookings) {
-    if (b.tkey === tkey && b.type === "E" && b.team && b.date <= today) {
+    // Cuenta como entrenamiento tanto un entrenamiento normal como el de una valoración + entrenamiento
+    if (b.tkey === tkey && (b.type === "E" || (b.type === "V" && b.ve)) && b.team && b.date <= today) {
       if (!byTeam.has(b.team)) byTeam.set(b.team, []);
       byTeam.get(b.team).push(b.date);
     }
