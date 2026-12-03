@@ -419,7 +419,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
-/* v1.52.1 Aviso para valorar al equipo (correo + banner); la novedad del ranking solo la ve el profesorado */
+/* v1.53.0 Recordar la clave personal del profesor en su móvil (opcional) */
 /* v1.51.1 La valoración manda sobre el entrenamiento del equipo fijo */
 /* v1.51.0 Podio del profesorado visible para todos en el HALL OF FAME */
 /* v1.50.3 HALL OF FAME posiciones grandes */
@@ -615,7 +615,12 @@ function fHeaders(k){
   if(S.team&&!S.admin)return {"x-team":String(S.team)};
   return {};
 }
-function fSavePass(){ssSet("monasfit.fk",Object.keys(S.fpass).length?JSON.stringify(S.fpass):"");}
+function fSavePass(){
+  ssSet("monasfit.fk",Object.keys(S.fpass).length?JSON.stringify(S.fpass):"");
+  // Solo las claves que el profesor ha elegido recordar en este móvil pasan al almacenamiento permanente
+  var m={},fr={};Object.keys(S.frem||{}).forEach(function(k){if(S.frem[k]&&S.fpass[k]){m[k]=S.fpass[k];fr[k]=1;}});S.frem=fr;
+  lsSet("monasfit.fkr",Object.keys(m).length?JSON.stringify(m):"");
+}
 async function loadFicha(k){
   var r=await api("ficha?tkey="+encodeURIComponent(k),{headers:fHeaders(k)});
   S.fk=k;S.fdata=r;S.fAsk=null;S.fErr="";S.scrollTop=true;
@@ -908,6 +913,7 @@ function vAgenda(){
 function fAskForm(k){
   return '<div class="editor" style="margin-top:.6rem"><label for="fk-in">Tu clave personal</label>'+
     '<input id="fk-in" data-keep data-k="'+esc(k)+'" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Por ejemplo: K7M2QX">'+
+    '<label class="small" style="display:flex;gap:.5rem;align-items:flex-start;margin-top:.6rem;font-weight:400"><input type="checkbox" id="fk-rem" style="margin:.15rem 0 0;width:auto;min-width:0;flex:none"><span>Recordar mi clave en este móvil. Márcalo solo si el móvil es tuyo: quien lo use podrá abrir tu ficha. Podrás olvidarla desde tu ficha.</span></label>'+
     (S.fErr?'<div class="note err small">'+esc(S.fErr)+'</div>':'')+
     '<div class="row" style="margin-top:.6rem"><button class="btn primary" data-act="fLogin" data-k="'+esc(k)+'"'+(S.busy?" disabled":"")+'>Entrar</button><button class="btn" data-act="fAskNo">Cancelar</button></div>'+
     '<p class="muted small" style="margin-top:.5rem">La clave te la da el coordinador. Si la has perdido, pídele una nueva.</p></div>';
@@ -1200,7 +1206,7 @@ function vFicha(){
   });
   if(!ro)html+='<div class="upl"><h4 style="margin:0 0 .4rem">⬆ SUBIR UN DOCUMENTO</h4><div class="step">Pulsa el botón del documento que vas a subir</div>'+upBtns("fdoc")+
     '<p class="muted small" style="margin:.5rem 0 0">PDF, imagen, txt, Word o Excel. Máximo 4 MB cada uno. Se sube al elegir el archivo, en el tipo del botón que has pulsado.</p></div></div>';
-  if(d.role==="key")html+='<div class="row" style="margin:1rem 0"><button class="btn" data-act="fLogout">Cerrar mi ficha en este dispositivo</button></div>';
+  if(d.role==="key")html+='<div class="row" style="margin:1rem 0"><button class="btn" data-act="fLogout">'+(S.frem&&S.frem[S.fk]?"Olvidar mi clave en este móvil":"Cerrar mi ficha en este dispositivo")+'</button></div>';
   return html;
 }
 function vAdminTeachers(){
@@ -1887,19 +1893,19 @@ var actions={
   },
   openFicha:function(d){
     var k=d.k;
-    if(S.admin||(S.team&&canSee(k))||S.fpass[k]){run(function(){return loadFicha(k);},"").then(function(){if(S.fpass[k]&&!S.fk){delete S.fpass[k];fSavePass();S.fAsk=k;render();}});}
+    if(S.admin||(S.team&&canSee(k))||S.fpass[k]){run(function(){return loadFicha(k);},"").then(function(){if(S.fpass[k]&&!S.fk){if(!S.frem[k]){delete S.fpass[k];fSavePass();}S.fAsk=k;render();}});}
     else{S.fAsk=k;S.fErr="";render();setTimeout(function(){var i=document.getElementById("fk-in");if(i)i.focus();},0);}
   },
   fAskNo:function(){S.fAsk=null;S.fErr="";render();},
   fLogin:function(d){
-    var k=d.k,key=val("fk-in").trim();
+    var k=d.k,key=val("fk-in").trim();var remEl=document.getElementById("fk-rem"),rem=!!(remEl&&remEl.checked);
     if(!key){S.fErr="Escribe tu clave.";render();return;}
     S.busy=true;S.fErr="";render();
     S.fpass[k]=key;
-    loadFicha(k).then(function(){fSavePass();S.noRestore=true;},function(e){delete S.fpass[k];S.fErr=e.message||"No se pudo entrar.";}).then(function(){S.busy=false;render();});
+    loadFicha(k).then(function(){if(rem)S.frem[k]=1;else delete S.frem[k];fSavePass();S.noRestore=true;},function(e){delete S.fpass[k];S.fErr=e.message||"No se pudo entrar.";}).then(function(){S.busy=false;render();});
   },
   fClose:function(){S.fk=null;S.fdata=null;S.editing=null;S.scrollTop=true;render();},
-  fLogout:function(){var k=S.fk;delete S.fpass[k];fSavePass();S.fk=null;S.fdata=null;S.scrollTop=true;render();},
+  fLogout:function(){var k=S.fk;delete S.fpass[k];delete S.frem[k];fSavePass();S.fk=null;S.fdata=null;S.scrollTop=true;render();},
   fAddVal:function(){
     var k=S.fk,v={id:newId().slice(0,10),date:val("fv-date"),peso:val("fv-peso"),talla:val("fv-talla"),grasa:val("fv-grasa"),musculo:val("fv-musculo"),cintura:val("fv-cintura"),notas:val("fv-notas")};
     if(!v.peso&&!v.talla&&!v.grasa&&!v.musculo&&!v.cintura){say("Escribe al menos un dato de la medición.","err");render();return;}
@@ -1908,7 +1914,12 @@ var actions={
   },
   docToggle:function(d){S.docOpen=S.docOpen||{};S.docOpen[d.c]=!S.docOpen[d.c];S.noRestore=true;render();},
   rankTab:function(d){S.rankTab=d.t==='pr'?'pr':'eq';S.noRestore=true;render();},
-  rankOpen:function(){S.rankOpen=true;S.noRestore=true;render();},
+  rankOpen:function(){
+    S.rankOpen=true;S.noRestore=true;render();
+    // Con la clave recordada en este móvil, el podio muestra ya la posición del profesor sin abrir su ficha
+    var rt=myRateTk();
+    if(!S.admin&&!S.fdata&&rt&&S.fpass[rt]&&S.teachers[rt]){api("ficha?tkey="+encodeURIComponent(rt),{headers:fHeaders(rt)}).then(function(r){if(!S.fdata){S.fk=rt;S.fdata=r;}S.noRestore=true;render();}).catch(function(e){if(e&&(e.status===401||e.status===403)){delete S.fpass[rt];delete S.frem[rt];fSavePass();}});}
+  },
   atecaOpen:function(){S.atecaOpen=true;S.noRestore=true;render();},
   atecaClose:function(){S.atecaOpen=false;S.noRestore=true;render();},
   aboutOpen:function(){S.aboutOpen=true;S.noRestore=true;render();},
@@ -2195,6 +2206,7 @@ async function init(){
   try{S.teamKeys=JSON.parse(lsGet("monasfit.teamkeys")||"{}")||{};}catch(e){S.teamKeys={};}
   S.adminPass=ssGet("monasfit.admin");
   try{S.fpass=JSON.parse(ssGet("monasfit.fk")||"{}")||{};}catch(e){S.fpass={};}
+  S.frem={};try{var fr0=JSON.parse(lsGet("monasfit.fkr")||"{}")||{};Object.keys(fr0).forEach(function(k){if(!S.fpass[k])S.fpass[k]=fr0[k];S.frem[k]=1;});}catch(e){}
   readHash();
   // Arranque rápido: se pinta al instante con los últimos datos guardados en este móvil y se actualizan enseguida
   if(S.adminPass){try{var ca=JSON.parse(ssGet("monasfit.cacheA")||"null");if(ca&&ca.d){S.admin=true;applyState(ca.d);S.loaded=true;}}catch(e){}}
