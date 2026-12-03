@@ -891,8 +891,29 @@ async function book(b) {
     if (!t.valTeam && priorV) { t.valTeam = priorV.team; teachersDirty = true; }
     const pendV = list.find((x) => x.tkey === tk && x.type === "V" && x.team && !x.subst);
     const vt = t.valTeam || (pendV && pendV.team) || null;
-    if (type === "V" && vt && here.some((x) => x.team === vt))
-      fail(`A ti te valora siempre el equipo ${vt}, que a esa hora ya tiene otra sesión. Elige otra franja.`);
+    if (type === "V" && vt) {
+      // La valoración manda: si el equipo que valora al profesor está entrenando a esa hora, el entrenamiento pasa a otro equipo libre.
+      const clash = here.filter((x) => x.team === vt);
+      if (clash.length) {
+        const busyT = new Set(here.map((x) => x.team).filter(Boolean));
+        const ld = {};
+        list.forEach((x) => { if (x.team) ld[x.team] = (ld[x.team] || 0) + 1; });
+        const moves = [];
+        for (const c of clash) {
+          if (c.type !== "E") fail(`A ti te valora siempre el equipo ${vt}, que a esa hora ya tiene otra sesión. Elige otra franja.`);
+          const dec = (c.declined || []).map((d) => d.t);
+          let best = null;
+          for (let tt = 1; tt <= TEAMS; tt++) {
+            if (tt === vt || busyT.has(tt) || dec.includes(tt)) continue;
+            if (best === null || (ld[tt] || 0) < (ld[best] || 0)) best = tt;
+          }
+          if (!best) fail(`A ti te valora siempre el equipo ${vt}, que a esa hora está entrenando y no hay otro equipo libre para cubrir ese entrenamiento. Elige otra franja.`);
+          busyT.add(best); ld[best] = (ld[best] || 0) + 1;
+          moves.push([c, best]);
+        }
+        moves.forEach(([c, best]) => { c.team = best; c.subst = undefined; stampPending(c, Date.now()); });
+      }
+    }
     tdata[tk] = t;
 
     const id = randomBytes(5).toString("hex") + Date.now().toString(36);
