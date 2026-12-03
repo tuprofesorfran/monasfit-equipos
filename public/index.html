@@ -419,7 +419,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
-/* v1.51.2 Valorar al equipo: incluye valoración + entrenamiento y la primera valoración realizada */
+/* v1.52.1 Aviso para valorar al equipo (correo + banner); la novedad del ranking solo la ve el profesorado */
 /* v1.51.1 La valoración manda sobre el entrenamiento del equipo fijo */
 /* v1.51.0 Podio del profesorado visible para todos en el HALL OF FAME */
 /* v1.50.3 HALL OF FAME posiciones grandes */
@@ -544,8 +544,9 @@ async function api(path,opts){
   if(!r.ok){var er=new Error((data&&data.error)||("Error "+r.status));er.status=r.status;er.data=data;throw er;}
   return data;
 }
+function myRateTk(){return S.emailMode?(S.email&&S.myTk?S.myTk:""):(S.name&&S.name.trim().length>=2?tkeyOf(S.name):"");}
 function applyState(d){
-    S.needCode=false;S.err="";
+    S.needCode=false;S.err="";S.rateDue=d.rateDue||[];S.rateTk=d.rateTk||"";
     S.config=d.config.data||{nextTeam:1};S.teams=d.teams.data||{};S.teachers=d.teachers.data||{};S.bookings=d.bookings.data||[];S.prescriptions=d.prescriptions||{};S.keys=d.keys||{};S.emailMode=!!d.emailMode;S.emails=d.emails||{};S.ratings=d.ratings||[];S.ranking=d.ranking||[];S.teamKeysSet=d.teamKeysSet||{};S.notices=d.notices||[];
     if(!S.admin&&S.team&&S.teamKeysSet[S.team]&&!S.teamKeys[S.team]){S.askTeam=S.team;S.team=null;}
     S.settings=(d.settings&&d.settings.data)||DEF_SET;
@@ -555,8 +556,11 @@ function applyState(d){
 }
 async function refresh(){
   try{
-    var d=await api("state"+(S.team&&!S.admin?"?team="+S.team:""));
+    var qs=[];if(S.team&&!S.admin)qs.push("team="+S.team);var mtk=myRateTk();if(mtk&&!S.admin)qs.push("tk="+encodeURIComponent(mtk));
+    var d=await api("state"+(qs.length?"?"+qs.join("&"):""));
     applyState(d);
+    // La primera vez aún no sabíamos si la app va por correo; con el estado ya cargado, pedimos también lo del banner
+    if(!S.admin&&!S.rateTry){var t2=myRateTk();if(t2&&t2!==mtk){S.rateTry=1;return refresh();}}
     if(!S.admin){try{lsSet("monasfit.cache",JSON.stringify({t:S.team||0,d:d}));}catch(e){}}else{try{lsSet("monasfit.cache","");ssSet("monasfit.cacheA",JSON.stringify({d:d}));}catch(e){}}
   }catch(e){
     if(e.status===401&&e.data&&e.data.needCode){S.needCode=true;S.err=S.code?"Código incorrecto.":"";}
@@ -1247,6 +1251,7 @@ function mailCard(){
   h+='<div class="row" style="margin:.5rem 0"><input id="mail-to" data-keep type="email" placeholder="correo para la prueba" style="flex:1 1 12rem" autocomplete="off"><button class="btn" data-act="mailTest"'+((S.busy||!m.ready)?" disabled":"")+'>Enviar prueba</button> <button class="btn sm" data-act="mailLoad">Actualizar</button></div>';
   h+='<div class="row" style="margin:.4rem 0;align-items:center;gap:.5rem"><span class="small" style="flex:1 1 14rem"><strong>Correo al reservar o cancelar</strong><br><span class="muted">Al reservar o cancelar una <strong>valoración</strong>, el profesor recibe un correo con la fecha, la hora y un archivo para añadirla a su calendario. Los entrenamientos no envían correo al reservar.</span></span><button class="btn sm'+(m.confirm?' primary':'')+'" data-act="mailCfgToggle"'+(S.busy?' disabled':'')+'>'+(m.confirm?'Activado':'Desactivado')+'</button></div>';
   h+='<div class="row" style="margin:.4rem 0;align-items:center;gap:.5rem"><span class="small" style="flex:1 1 14rem"><strong>Recordatorio el día anterior</strong><br><span class="muted">Un día antes de la <strong>valoración</strong>, a la misma hora, el profesor recibe un correo: «Mañana a las 9:45 tienes tu valoración». Las citas del lunes se avisan el domingo.</span></span><button class="btn sm'+(m.day?' primary':'')+'" data-act="mailDayToggle"'+(S.busy?' disabled':'')+'>'+(m.day?'Activado':'Desactivado')+'</button></div>';
+  h+='<div class="row" style="margin:.4rem 0;align-items:center;gap:.5rem"><span class="small" style="flex:1 1 14rem"><strong>Aviso para valorar al equipo</strong><br><span class="muted">Al día siguiente de una valoración o un entrenamiento (si cae en fin de semana, el lunes), el profesor recibe un correo para puntuar a su equipo, solo si todavía no lo ha valorado. Se envía una sola vez por cita.</span></span><button class="btn sm'+(m.rate?' primary':'')+'" data-act="mailRateToggle"'+(S.busy?' disabled':'')+'>'+(m.rate?'Activado':'Desactivado')+'</button></div>';
   h+='<div class="row" style="margin:.4rem 0;align-items:center;gap:.5rem"><span class="small" style="flex:1 1 14rem"><strong>Aviso del día anterior en entrenamientos</strong><br><span class="muted">Si lo activas, también se avisa de los entrenamientos. Aumenta mucho los correos si el profesorado entrena a menudo; por eso viene desactivado.</span></span><button class="btn sm'+(m.dayE?' primary':'')+'" data-act="mailDayEToggle"'+(S.busy?' disabled':'')+'>'+(m.dayE?'Activado':'Desactivado')+'</button></div>';
   if(m.tpl){var tp=m.tpl;
     h+='<details class="mailtpl"'+(S.mailTplOpen?' open':'')+' data-keep-open><summary><strong>Texto del correo</strong>'+(tp.custom?' · personalizado':' · por defecto')+'</summary>'
@@ -1280,12 +1285,20 @@ function mailLogCard(){
 }
 function noticeSeen(n){try{var m=JSON.parse(lsGet("monasfit.notices")||"{}");return m[n.id]===n.at;}catch(e){return false;}}
 function vNews(){
-  if(S.admin||lsGet("monasfit.news.rank"))return "";
+  var mt=myRateTk();
+  if(S.admin||S.team||!mt||!S.teachers[mt]||lsGet("monasfit.news.rank"))return ""; // solo a profesorado identificado en este móvil; nunca al alumnado
   return '<section class="notice" role="note" aria-label="Novedad"><h3>🏆 Novedad: Ranking MonasFIT</h3><p>Ya puedes participar en el ranking del proyecto: quién gana más masa muscular, pierde más grasa, entrena más y es más constante. Salen solo los tres primeros en el HALL OF FAME, con el nombre y <strong>sin cifras</strong>, y <strong>solo si tú lo aceptas</strong> desde tu ficha, en la pestaña Profesorado. Puedes darte de baja cuando quieras.</p><div class="row"><button class="btn sm primary" data-act="newsGo">Ir a mi ficha</button> <button class="btn sm" data-act="newsOk">Cerrar</button></div></section>';
+}
+function rateSnoozed(){return lsGet("monasfit.ratesnooze")===todayStr();}
+function vRateBanner(){
+  var d=S.rateDue||[];
+  if(S.admin||!S.rateTk||!d.length||rateSnoozed())return "";
+  var txt=d.map(function(x){return (x.kind==="V"?"valoración":"entrenamiento")+" del equipo "+x.team;}).join(", ");
+  return '<section class="notice" role="note" aria-label="Valorar a tu equipo"><h3>⭐ Tienes '+(d.length===1?"un equipo":d.length+" equipos")+' por valorar</h3><p>Cuéntanos qué tal te ha ido: '+esc(txt)+'. Te lleva un minuto, solo lo ve la coordinación y ayuda a que los equipos mejoren.</p><div class="row"><button class="btn sm primary" data-act="rateGo">Valorar ahora</button> <button class="btn sm" data-act="rateLater">Más tarde</button></div></section>';
 }
 function vNotices(){
   if(!S.loaded||S.needCode)return "";
-  return vNews()+(S.notices||[]).filter(function(n){return n.state==="activo"&&!noticeSeen(n)&&!(S.tab==="gestion"&&S.admin);}).map(function(n){
+  return vNews()+vRateBanner()+(S.notices||[]).filter(function(n){return n.state==="activo"&&!noticeSeen(n)&&!(S.tab==="gestion"&&S.admin);}).map(function(n){
     var t=esc(n.text).replace(/\n/g,"<br>").replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
     return '<section class="notice'+(n.level==="warn"?' warn':'')+'" role="note" aria-label="Aviso"><h3>'+(n.level==="warn"?'⚠️ ':'📣 ')+esc(n.title)+'</h3><p>'+t+'</p><div class="row"><button class="btn sm" data-act="noticeOk" data-id="'+esc(n.id)+'">Entendido</button></div></section>';
   }).join("");
@@ -1908,7 +1921,7 @@ var actions={
     RATE_ITEMS[kind].forEach(function(it){var v=S.rdraft[k+"|"+it[0]];if(v==null)v=old[it[0]]||0;if(!v)ok=false;scores[it[0]]=v;});
     if(!ok){say("Puntúa todos los apartados de 1 a 5 estrellas.","err");render();return;}
     var kk=S.fk;
-    run(async function(){var r=await api("rate",{method:"POST",headers:fHeaders(kk),body:{tkey:kk,kind:kind,team:team,scores:scores,comment:val("rc-"+kind+"-"+team)}});S.fdata.ratings=r.ratings;Object.keys(S.rdraft).forEach(function(x){if(x.indexOf(k+"|")===0)delete S.rdraft[x];});S.noRestore=true;},"Valoración enviada. ¡Gracias!");
+    run(async function(){var r=await api("rate",{method:"POST",headers:fHeaders(kk),body:{tkey:kk,kind:kind,team:team,scores:scores,comment:val("rc-"+kind+"-"+team)}});S.fdata.ratings=r.ratings;S.rateDue=(S.rateDue||[]).filter(function(x){return x.kind+":"+x.team!==k;});Object.keys(S.rdraft).forEach(function(x){if(x.indexOf(k+"|")===0)delete S.rdraft[x];});S.noRestore=true;},"Valoración enviada. ¡Gracias!");
   },
   fDelVal:function(d){S.confirmVal=d.id;render();},
   fDelValNo:function(){S.confirmVal=null;render();},
@@ -2004,6 +2017,7 @@ var actions={
   mailLogFilter:function(){var el=document.getElementById("ml-q");S.mailLogQ=el?el.value:"";S.mailLogOpen=true;render();},
   mailCfgToggle:function(){var nv=!(S.mailSt&&S.mailSt.confirm);run(async function(){var r=await api("mail-cfg",{method:"POST",body:{confirm:nv}});S.mailSt.confirm=r.confirm;},nv?"Correo al reservar activado.":"Correo al reservar desactivado.");},
   mailDayToggle:function(){var nv=!(S.mailSt&&S.mailSt.day);run(async function(){var r=await api("mail-cfg",{method:"POST",body:{day:nv}});S.mailSt.day=r.day;},nv?"Recordatorio del día anterior activado.":"Recordatorio del día anterior desactivado.");},
+  mailRateToggle:function(){var nv=!(S.mailSt&&S.mailSt.rate);run(async function(){var r=await api("mail-cfg",{method:"POST",body:{rate:nv}});S.mailSt.rate=r.rate;},nv?"Aviso para valorar al equipo activado.":"Aviso para valorar al equipo desactivado.");},
   mailDayEToggle:function(){var nv=!(S.mailSt&&S.mailSt.dayE);run(async function(){var r=await api("mail-cfg",{method:"POST",body:{dayE:nv}});S.mailSt.dayE=r.dayE;},nv?"Aviso en entrenamientos activado.":"Aviso en entrenamientos desactivado.");},
   mailTest:function(){var el=document.getElementById("mail-to"),v=el?el.value.trim():"";run(async function(){await api("mail-test",{method:"POST",body:{to:v}});},"Correo de prueba enviado a "+v+".");},
   rankAScan:function(){
@@ -2018,6 +2032,8 @@ var actions={
   },
   rankARefresh:function(){S.rankA=null;S.rankAReq=false;S.rankP=null;S.rankPReq=false;render();},
   newsOk:function(){lsSet("monasfit.news.rank","1");render();},
+  rateGo:function(){S.tab="profesorado";if(location.hash!=="#profesorado")location.hash="#profesorado";actions.openFicha({k:S.rateTk});},
+  rateLater:function(){lsSet("monasfit.ratesnooze",todayStr());render();},
   newsGo:function(){lsSet("monasfit.news.rank","1");S.tab="profesorado";if(location.hash!=="#profesorado")location.hash="#profesorado";render();},
   rankOpt:function(d){
     var k=S.fk,on=d.on==="1";

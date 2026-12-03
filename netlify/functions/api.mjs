@@ -563,6 +563,63 @@ async function sendWeekly(force) {
   if (!force) await store().setJSON("weeklystate", { day: now.date });
   return { sent: ok };
 }
+/* ---------- Aviso al día siguiente: «valora a tu equipo» ---------- */
+// Lo que el profesor aún no ha puntuado de los equipos que ya le han atendido
+// (la valoración solo cuenta si hay una cita de valoración ya realizada: un equipo fijo asignado no basta para pedir nada)
+const rateDueOf = (t, tkey, bookings, ratings) => {
+  const today = madridNow().date;
+  const doneV = bookings.some((b) => b.tkey === tkey && b.type === "V" && b.team && b.conf !== "pending" && b.date <= today);
+  return rateTeams(t, tkey, bookings).filter((x) => (x.kind !== "V" || doneV) && !(ratings && ratings[x.kind + ":" + x.team])).map((x) => ({ kind: x.kind, team: x.team }));
+};
+async function rateMails() {
+  if (!mailReady()) return { sent: 0 };
+  const cfg = (await store().get("mailcfg", { type: "json" })) || {};
+  if (cfg.rate === false) return { sent: 0 };
+  const now = madridNow();
+  if (now.min < Number(process.env.MAIL_HOUR || 8) * 60) return { sent: 0 };
+  const [bookings, emails, teachers] = await Promise.all([read("bookings"), read("emails"), read("teachers")]);
+  const st = (await store().get("ratemail", { type: "json" })) || { sent: {} };
+  const emOf = {};
+  Object.entries(emails.data || {}).forEach(([e, tk]) => { if (!emOf[tk]) emOf[tk] = e; });
+  let sent = 0, dirty = false;
+  for (const k of Object.keys(st.sent)) if (st.sent[k] < addDays(now.date, -30)) { delete st.sent[k]; dirty = true; }
+  // Citas ya realizadas, agrupadas por profesor y día
+  const groups = new Map();
+  for (const b of bookings.data) {
+    if (!["V", "E"].includes(b.type) || !b.team || b.conf === "pending" || !b.tkey || b.date >= now.date) continue;
+    let on = addDays(b.date, 1);                         // se avisa al día siguiente…
+    while (dow(on) === 0 || dow(on) === 6) on = addDays(on, 1); // …y si cae en fin de semana, el lunes
+    if (now.date < on || now.date > addDays(on, 2)) continue;   // margen de 2 días por si falló una ejecución
+    const key = b.tkey + "|" + b.date;
+    if (!groups.has(key)) groups.set(key, { tkey: b.tkey, date: b.date, list: [] });
+    groups.get(key).list.push(b);
+  }
+  for (const [key, g] of groups) {
+    if (st.sent[key]) continue;
+    const t = teachers.data[g.tkey];
+    if (!t || t.archived) continue;
+    const to = emOf[g.tkey];
+    if (!to) continue;
+    const ratings = (await store().get("ratings/" + g.tkey, { type: "json" })) || {};
+    const due = rateDueOf(t, g.tkey, bookings.data, ratings);
+    const lines = [];
+    for (const b of g.list) {
+      if (b.type === "V") {
+        const v = due.find((x) => x.kind === "V");
+        if (v) lines.push("- " + (b.ve ? "Valoración corporal + entrenamiento guiado" : "Valoración corporal") + ": equipo " + v.team);
+        if (b.ve && due.some((x) => x.kind === "E" && x.team === b.team)) lines.push("- Entrenamiento guiado: equipo " + b.team);
+      } else if (due.some((x) => x.kind === "E" && x.team === b.team)) lines.push("- Entrenamiento guiado: equipo " + b.team);
+    }
+    const uniq = [...new Set(lines)];
+    if (!uniq.length) { st.sent[key] = g.date; dirty = true; continue; } // ya los había valorado: nada que avisar
+    const first = String(t.name || "").split(" ")[0];
+    const text = "Hola " + first + ",\n\nEl " + fmtLong(g.date) + " te atendieron en el Aula Ateca (IES Monastil):\n" + uniq.join("\n") + "\n\n¿Qué tal ha ido? Te llevará un minuto: entra en tu ficha (pestaña Profesorado, con tu clave personal) y puntúa a tu equipo de 1 a 5 estrellas. Solo lo ve la coordinación y ayuda a que los equipos mejoren:\n\n" + SITE_URL() + "/#profesorado\n\nGracias.\n\nMonasFIT SALUD - IES MONASTIL";
+    try { await sendMail(to, t.name, "¿Qué tal con tu equipo? Valóralo · MonasFIT Salud", text, { kind: "valorar-equipo" }); st.sent[key] = g.date; dirty = true; sent++; }
+    catch (e) { console.log("rate mail", key, String(e).slice(0, 160)); }
+  }
+  if (dirty) await store().setJSON("ratemail", st);
+  return { sent };
+}
 /* ---------- Recordatorio el día anterior, a la misma hora de la cita ---------- */
 async function dayReminders() {
   if (!mailReady()) return { sent: 0 };
@@ -674,6 +731,8 @@ export async function cronJob() {
   try { mailed = await mailReminders(false); } catch (e) { console.log("mail cron", String(e).slice(0, 160)); }
   let dayr = null;
   try { dayr = await dayReminders(); } catch (e) { console.log("day cron", String(e).slice(0, 160)); }
+  let ratem = null;
+  try { ratem = await rateMails(); } catch (e) { console.log("rate cron", String(e).slice(0, 160)); }
   try { await pruneMailLog(); } catch {}
   let weekly = null;
   try { weekly = await sendWeekly(false); } catch (e) { console.log("weekly cron", String(e).slice(0, 160)); }
@@ -686,7 +745,7 @@ export async function cronJob() {
   } catch (e) { console.log("subs cron", String(e).slice(0, 160)); }
   let backed = null;
   try { backed = await autoBackup(); } catch (e) { console.log("backup cron", String(e).slice(0, 160)); }
-  return { reminded: due.length, mailed, dayr, weekly, backed };
+  return { reminded: due.length, mailed, dayr, ratem, weekly, backed };
 }
 async function respond(req, b, admin) {
   const id = str(b && b.id, 40);
@@ -1305,7 +1364,7 @@ async function fichaRoutes(route, req, url, admin) {
     const tg = await mailTargets();
     const tpl = await getMailTpl();
     const mcfg = (await store().get("mailcfg", { type: "json" })) || {};
-    return json({ ready: mailReady(), sender: mailReady() ? process.env.MAIL_SENDER : "", confirm: mcfg.confirm !== false, day: mcfg.day !== false, dayE: mcfg.dayE === true, tpl, defaults: MAIL_DEFAULT, lastDay: st.day, targets: tg.map((x) => ({ name: x.name, email: x.email, state: x.info.state, days: x.info.days, due: x.info.due, sent: st.sent[x.tk] === x.info.due })) });
+    return json({ ready: mailReady(), sender: mailReady() ? process.env.MAIL_SENDER : "", confirm: mcfg.confirm !== false, day: mcfg.day !== false, dayE: mcfg.dayE === true, rate: mcfg.rate !== false, tpl, defaults: MAIL_DEFAULT, lastDay: st.day, targets: tg.map((x) => ({ name: x.name, email: x.email, state: x.info.state, days: x.info.days, due: x.info.due, sent: st.sent[x.tk] === x.info.due })) });
   }
   if (route === "notice-save" && req.method === "POST") {
     if (!admin) fail("Solo el coordinador.");
@@ -1373,8 +1432,9 @@ async function fichaRoutes(route, req, url, admin) {
     if (b && typeof b.confirm === "boolean") cfg.confirm = b.confirm;
     if (b && typeof b.day === "boolean") cfg.day = b.day;
     if (b && typeof b.dayE === "boolean") cfg.dayE = b.dayE;
+    if (b && typeof b.rate === "boolean") cfg.rate = b.rate;
     await store().setJSON("mailcfg", cfg);
-    return json({ ok: true, confirm: cfg.confirm !== false, day: cfg.day !== false, dayE: cfg.dayE === true });
+    return json({ ok: true, confirm: cfg.confirm !== false, day: cfg.day !== false, dayE: cfg.dayE === true, rate: cfg.rate !== false });
   }
   if (route === "mail-tpl" && req.method === "POST") {
     if (!admin) fail("Solo el coordinador.");
@@ -1829,7 +1889,16 @@ const handle = async (req) => {
         return { team: Number(t), avg: parts.reduce((x, y) => x + y, 0) / parts.length, vAvg, eAvg, nV: a.V.length, nE: a.E.length, n: a.V.length + a.E.length };
       }).sort((x, y) => y.avg - x.avg || y.n - x.n || x.team - y.team);
       const bookingsOut = admin ? bookings : { ...bookings, data: bookings.data.map((x) => (x.declined ? { ...x, declined: undefined, dn: x.declined.length } : x)) };
-      return json({ config: cfg, teams, teachers, bookings: bookingsOut, settings, prescriptions, admin, keys, emailMode, emails: emailList, ratings, ranking, teamKeysSet, notices: await pNot });
+      // Equipos que este profesor todavía no ha valorado (solo para el banner de su propio dispositivo)
+      let rateDue, rateTk;
+      const mytk = str(url.searchParams.get("tk"), 80);
+      if (mytk && teachers.data[mytk] && !teachers.data[mytk].archived) {
+        const { rl, rr } = await pRate;
+        const i = rl.blobs.findIndex((x) => x.key === "ratings/" + mytk);
+        rateDue = rateDueOf(teachers.data[mytk], mytk, bookings.data, i >= 0 ? rr[i] : {});
+        rateTk = mytk;
+      }
+      return json({ config: cfg, teams, teachers, bookings: bookingsOut, settings, prescriptions, admin, keys, emailMode, emails: emailList, ratings, ranking, teamKeysSet, notices: await pNot, ...(rateTk ? { rateDue, rateTk } : {}) });
     }
 
     {
