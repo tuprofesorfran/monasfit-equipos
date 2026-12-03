@@ -419,7 +419,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dc-valoracion{--dc:#5f9fe6;--dc-ink:#08182b}}
 .dc-chip{display:inline-block;background:var(--dc);color:var(--dc-ink);font-weight:800;font-size:.74rem;letter-spacing:.05em;padding:.15rem .6rem;border-radius:999px;margin-bottom:.15rem}
 
-/* v1.53.0 Recordar la clave personal del profesor en su móvil (opcional) */
+/* v1.54.0 Cancelar reservas desde cualquier dispositivo con el correo del profesor */
 /* v1.51.1 La valoración manda sobre el entrenamiento del equipo fijo */
 /* v1.51.0 Podio del profesorado visible para todos en el HALL OF FAME */
 /* v1.50.3 HALL OF FAME posiciones grandes */
@@ -1569,10 +1569,13 @@ function vReservar(){
   }
   html+=g+'</div>'+'<div class="legend rvl"><span><i style="background:var(--c-free)"></i>Libre</span><span><i style="background:var(--c-part)"></i>Quedan plazas</span><span><i style="background:var(--c-full)"></i>Completo</span><span><i style="background:var(--c-na)"></i>⊘ No</span></div>';
   var mine=S.bookings.filter(function(b){return b.date>=today&&((tk&&b.tkey===tk)||S.tokens[b.id]);}).sort(cmp);
+  if(S.emailMode&&!S.myTk){
+    html+='<div class="card" style="margin-top:1rem"><h3>Mis reservas</h3><p class="muted small" style="margin-top:0">¿Reservaste desde otro dispositivo? Escribe tu correo corporativo para ver tus reservas y poder cancelarlas.</p><label for="mr-email">Tu correo corporativo</label><input id="mr-email" data-keep type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="nombre@edu.gva.es"><div class="row" style="margin-top:.5rem"><button class="btn primary sm" data-act="mineLoad"'+(S.busy?" disabled":"")+'>Ver mis reservas</button></div></div>';
+  }
   if(mine.length){
     html+='<div class="card" style="margin-top:1rem"><h3>Mis reservas</h3>';
     mine.forEach(function(b){
-      var can=!!S.tokens[b.id];
+      var can=!!S.tokens[b.id]||!!(S.emailMode&&S.email&&S.myTk&&b.tkey===S.myTk);
       html+='<div class="list-row"><div class="what"><strong>'+esc(fmtDate(b.date))+'</strong><span class="badge b-'+b.type+'">'+b.type+'</span>'+
         '<div class="small muted">'+bTime(b)+' · '+(b.team?'Equipo '+b.team+(membersOf(b.team)?' · '+esc(membersOf(b.team)):'')+(isPend(b)?' · <span class="pendchip">⏳ pendiente de confirmar</span>':' · <span class="okchip">✓ confirmado</span>'):'Buscando equipo…')+'</div></div>'+
         '<div class="row">'+(can?(S.confirmCancel===b.id?'<button class="btn sm danger" data-act="doCancel" data-id="'+esc(b.id)+'"'+(S.busy?" disabled":"")+'>Sí, cancelar</button><button class="btn sm" data-act="noCancel">No</button>':'<button class="btn sm" data-act="askCancel" data-id="'+esc(b.id)+'">Cancelar</button>'):'')+'</div></div>';
@@ -1863,13 +1866,18 @@ var actions={
       }
     },"");
   },
+  mineLoad:function(){
+    var em=val("mr-email").trim().toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){say("Escribe tu correo corporativo completo.","err");render();return;}
+    run(async function(){var r=await api("whoami",{method:"POST",body:{email:em}});S.email=em;S.myTk=r.tkey;lsSet("monasfit.email",em);lsSet("monasfit.tkey",r.tkey);S.rateTry=0;await refresh();},"");
+  },
   askCancel:function(d){S.confirmCancel=d.id;render();},
   noCancel:function(){S.confirmCancel=null;render();},
   doCancel:function(d){
     var tok=S.tokens[d.id];
     run(async function(){
       try{
-        await api("cancel",{method:"POST",body:{id:d.id,token:tok}});
+        await api("cancel",{method:"POST",body:{id:d.id,token:tok||undefined,email:S.emailMode&&S.email?S.email:undefined}});
         delete S.tokens[d.id];saveTokens();if(S.lastBook&&S.lastBook.booking.id===d.id)S.lastBook=null;
         S.confirmCancel=null;await refresh();
       }catch(e){S.confirmCancel=null;throw e;}
@@ -2193,6 +2201,7 @@ $app.addEventListener("keydown",function(e){
   if(e.target.id==="code-in")actions.enterCode();
   else if(e.target.id==="adm-pass")actions.login();
   else if(e.target.id==="fk-in")actions.fLogin({k:e.target.dataset.k});
+  else if(e.target.id==="mr-email")actions.mineLoad();
 });
 function readHash(){
   var h=(location.hash||"").slice(1);

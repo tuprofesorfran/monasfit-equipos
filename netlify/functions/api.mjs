@@ -1006,15 +1006,19 @@ async function book(b) {
 async function cancel(b) {
   const id = str(b && b.id, 40);
   const token = str(b && b.token, 100);
-  if (!id || !token) fail("Falta la reserva.");
+  const mail = str(b && b.email, 120).trim().toLowerCase();
+  if (!id || (!token && !mail)) fail("Falta la reserva.");
   let gone = null, goneTo = "";
   const res = await withLock(async () => {
-    const rec = await store().get("tokens/" + id, { type: "json" });
-    if (!rec || !rec.h || !timingSafeEqual(Buffer.from(rec.h), Buffer.from(digest(token).toString("hex"))))
-      fail("No puedes cancelar esta reserva desde este dispositivo. Pide ayuda al coordinador.");
+    // Se puede cancelar con la llave de este dispositivo o, desde cualquier otro, con el correo del profesor al que pertenece la reserva
+    const rec = token ? await store().get("tokens/" + id, { type: "json" }) : null;
+    const tokOk = !!(rec && rec.h && timingSafeEqual(Buffer.from(rec.h), Buffer.from(digest(token).toString("hex"))));
     const [teachers, bookings] = await Promise.all([read("teachers"), read("bookings")]);
     const bk = bookings.data.find((x) => x.id === id);
     if (!bk) fail("Esa reserva ya no existe.");
+    let mailOk = false;
+    if (!tokOk && mail) { const em = await read("emails"); mailOk = em.data[mail] === bk.tkey; }
+    if (!tokOk && !mailOk) fail("No puedes cancelar esta reserva: el correo no coincide con el de quien la hizo. Pide ayuda al coordinador.");
     if (bk.date < madridNow().date) fail("No se pueden cancelar reservas pasadas.");
     gone = bk;
     try { const em = await read("emails"); goneTo = Object.keys(em.data).find((e) => em.data[e] === bk.tkey) || ""; } catch {}
@@ -1915,6 +1919,14 @@ const handle = async (req) => {
       let b;
       try { b = await req.json(); } catch { return json({ error: "Petición no válida." }, 400); }
       return json(await respond(req, b, admin));
+    }
+    if (route === "whoami" && req.method === "POST") {
+      let b;
+      try { b = await req.json(); } catch { return json({ error: "Petición no válida." }, 400); }
+      const mail = str(b && b.email, 120).trim().toLowerCase();
+      const tk = (await read("emails")).data[mail];
+      if (!tk) return json({ error: "Ese correo no está en el proyecto. Revisa que esté bien escrito." }, 404);
+      return json({ ok: true, tkey: tk });
     }
     if (route === "cancel" && req.method === "POST") {
       let b;
