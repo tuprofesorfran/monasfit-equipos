@@ -425,6 +425,9 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 .chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0 .5rem}.chip{font:inherit;font-size:.8rem;padding:.3rem .7rem;border-radius:999px;border:1px solid rgba(0,0,0,.2);background:#fff;cursor:pointer}.chip.on{background:#dbeafe;border-color:#2563eb;color:#1e40af}
 .nalert{margin:.4rem 0 .8rem}.nrow{border-top:1px solid rgba(0,0,0,.1);padding:.5rem 0;font-size:.9rem}.nalert .nrow:first-of-type{border-top:0}.nm{color:#555;font-size:.78rem;margin-bottom:.15rem}
 .ntag{display:inline-block;font-size:.72rem;padding:.05rem .5rem;border-radius:8px;margin-right:.4rem;background:#e5e7eb}.nt-molestia{background:#fef3c7;color:#92400e}.nt-carga{background:#dbeafe;color:#1e40af}.nt-cambio{background:#ede9fe;color:#5b21b6}
+.stu-chip{display:inline-block;margin-left:.5rem;font-size:.7rem;font-weight:600;padding:.1rem .55rem;border-radius:999px;background:#0f766e;color:#fff;vertical-align:middle}
+.stu-note{background:#f0fdfa;border-left:4px solid #0f766e;padding:.5rem .7rem;margin:0 0 .7rem;font-size:.85rem;border-radius:0 8px 8px 0}
+.sfold:has(.stu-chip)>.sfold-h{border-color:#0f766e}
 /* v1.55.0 Ficha más corta: documentos arriba y ranking/valoración plegados */
 .fchips{margin:.2rem 0 .6rem}.fchip{display:inline-block;font-size:.8rem;padding:.15rem .6rem;border-radius:999px;background:rgba(0,0,0,.06);margin:0 .3rem .3rem 0}
 .sfold{margin:.5rem 0}.sfold-h{display:flex;width:100%;align-items:center;gap:.6rem;padding:.7rem .8rem;border:1px solid rgba(0,0,0,.14);border-radius:12px;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
@@ -1168,7 +1171,7 @@ function vNotes(d,role){
   var k=S.fk;loadNotes(k);
   var N=(S.fnotes||{})[k];
   var html="";
-  if(!N)return '<div class="card"><h3>📝 Notas de los equipos</h3><p class="muted small">Cargando notas…</p></div>';
+  if(!N)return '<div class="card"><h3>📝 Notas del alumnado</h3><p class="muted small">Cargando notas…</p></div>';
   var items=N.items||[],tm=N.teams||{},canW=role==="team"||role==="admin";
   var act=items.filter(function(x){return x.kind==="molestia"&&!x.resolved;});
   var rest=items.filter(function(x){return act.indexOf(x)<0;});
@@ -1181,6 +1184,7 @@ function vNotes(d,role){
       '<div class="row" style="margin-top:.3rem;gap:.4rem">'+(x.kind==="molestia"&&(canW||role==="key")?'<button class="btn sm" data-act="noteRes" data-id="'+esc(x.id)+'" data-r="'+(x.resolved?0:1)+'">'+(x.resolved?"Reabrir":"Marcar como resuelta")+'</button>':'')+
       (mine?'<button class="btn sm" data-act="noteEdit" data-id="'+esc(x.id)+'">Editar</button>'+(conf?'<button class="btn sm danger" data-act="noteDelYes" data-id="'+esc(x.id)+'">Borrar</button><button class="btn sm" data-act="noteDelNo">No</button>':'<button class="btn sm" data-act="noteDel" data-id="'+esc(x.id)+'">Borrar</button>'):'')+'</div></div>';
   };
+  html+='<p class="stu-note">'+(canW?'<strong>Zona para el alumnado.</strong> Aquí los equipos que entrenan a este profesor se dejan notas entre sí: cargas usadas, molestias y cambios de rutina.':'<strong>Notas escritas por el alumnado</strong> que te entrena. Es un espacio de uso del alumnado y aquí solo puedes consultarlas.')+'</p>';
   if(act.length)html+='<div class="note warn nalert" role="alert"><strong>'+act.length+(act.length===1?" molestia activa":" molestias activas")+'</strong><span class="small" style="display:block">Léelas antes de empezar el entrenamiento.</span>'+act.map(noteRow).join("")+'</div>';
   var f=S.noteForm||{kind:"carga",text:"",id:""};
   if(canW){
@@ -1197,8 +1201,8 @@ function vNotes(d,role){
   if(rest.length>4)html+='<div class="row" style="margin-top:.4rem"><button class="btn sm" data-act="secToggle" data-c="notesAll">'+(showAll?"Ver menos":"Ver todas ("+rest.length+")")+'</button></div>';
   var sub=items.length?(items.length+(items.length===1?" nota":" notas")+(act.length?" · "+act.length+(act.length===1?" molestia activa":" molestias activas"):"")):"Todavía no hay notas";
   S.secOpen=S.secOpen||{};
-  var op=S.secOpen.notes!==undefined?!!S.secOpen.notes:(act.length>0||canW);
-  return '<div class="sfold"><button class="sfold-h'+(act.length&&!op?' sfold-alert':'')+'" data-act="secToggle" data-c="notes" aria-expanded="'+op+'"><span class="dgrp-t"><strong>📝 Notas de los equipos</strong><span class="muted small" style="display:block">'+sub+'</span></span>'+(act.length&&!op?'<span class="sfold-n">'+act.length+(act.length===1?" molestia":" molestias")+'</span>':'')+'<span class="dgrp-a" aria-hidden="true">'+(op?"▲":"▼")+'</span></button>'+(op?'<div class="card" style="margin-top:0;border-top-left-radius:0;border-top-right-radius:0">'+html+'</div>':'')+'</div>';
+  var op=S.secOpen.notes!==undefined?!!S.secOpen.notes:canW;
+  return '<div class="sfold"><button class="sfold-h'+(act.length&&!op?' sfold-alert':'')+'" data-act="secToggle" data-c="notes" aria-expanded="'+op+'"><span class="dgrp-t"><strong>📝 Notas del alumnado</strong><span class="stu-chip">Espacio del alumnado</span><span class="muted small" style="display:block">'+sub+'</span></span>'+(act.length&&!op?'<span class="sfold-n">'+act.length+(act.length===1?" molestia":" molestias")+'</span>':'')+'<span class="dgrp-a" aria-hidden="true">'+(op?"▲":"▼")+'</span></button>'+(op?'<div class="card" style="margin-top:0;border-top-left-radius:0;border-top-right-radius:0">'+html+'</div>':'')+'</div>';
 }
 function vFicha(){
   var k=S.fk,d=S.fdata,f=d.ficha,p=d.prescription;
@@ -1248,8 +1252,6 @@ function vFicha(){
     var chips=[[c.valoracion,"valoración","valoraciones"],[c.prescripcion,"prescripción","prescripciones"],[c.parq,"PAR-Q","PAR-Q"]].filter(function(x){return x[0];}).map(function(x){return '<span class="fchip">'+x[0]+" "+(x[0]===1?x[1]:x[2])+"</span>";}).join("");
     if(chips)html+='<p class="fchips">'+chips+'</p>';})();
 
-  html+=vNotes(d,d.role);
-
   // Documentos
   html+='<div class="card docs-card"><h3>📁 DOCUMENTOS SUBIDOS</h3><p class="muted small" style="margin-top:0">Aquí se guardan la valoración, el cuestionario PAR-Q y las rutinas que generan en la app MonasFIT Prescribe.</p>';
   if(!(f.docs||[]).length)html+='<p class="muted small">No hay documentos.</p>';
@@ -1281,6 +1283,7 @@ function vFicha(){
     if(f.rank&&f.rank.on){rsub="Cargando tu posición…";if(S.rank&&S.rank.cats){var best=null;S.rank.cats.forEach(function(c){if(c.me&&(!best||c.me.pos<best.pos))best={pos:c.me.pos,t:c.title};});rsub=best?"Vas "+best.pos+".º en «"+esc(best.t)+"»":"Todavía no apareces en ninguna categoría";}}
     html+=fold("rank","🏅 Ranking MonasFIT del profesorado",rsub,"",rk);
   }
+  html+=vNotes(d,d.role);
   if(d.role==="key")html+='<div class="row" style="margin:1rem 0"><button class="btn" data-act="fLogout">'+(S.frem&&S.frem[S.fk]?"Olvidar mi clave en este móvil":"Cerrar mi ficha en este dispositivo")+'</button></div>';
   return html;
 }
