@@ -1218,16 +1218,20 @@ function evoSvg(vals,color){
 }
 function vEvo(f){
   var rows=((f.tanita&&f.tanita.rows)||[]).filter(function(r){return r&&r.date;}).slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date));});
-  if(!rows.length)return "";
+  var nPdf=(f.docs||[]).filter(function(x){return docCat(x)==="valoracion"&&String(x.ext).toLowerCase()==="pdf";}).length;
+  if(!rows.length&&!nPdf)return "";
   S.secOpen=S.secOpen||{};
-  var op=!!S.secOpen.evo,n=rows.length,a=rows[0],z=rows[n-1];
+  var op=!!S.secOpen.evo,n=rows.length,a=rows[0]||{},z=rows[n-1]||{};
   var M=[["peso","Peso"," kg",false],["grasa","Grasa corporal"," %",false],["musculo","Masa muscular"," kg",true]];
   var f1=function(x){return String(Math.round(x*10)/10).replace(".",",");};
   var ds=function(k,good){var u=a[k],v=z[k];if(u==null||v==null||n<2)return "";var d=Math.round((v-u)*10)/10;return (d>0?"+":"")+f1(d);};
-  var sub=n<2?"1 medición ("+esc(fmtDate(z.date))+") · aún no hay evolución":n+" mediciones · desde el "+esc(fmtDate(a.date))+": "+M.map(function(m){var d=ds(m[0]);return d?(m[0]==="musculo"?"músculo ":m[0]==="grasa"?"grasa ":"peso ")+d+m[2]:"";}).filter(Boolean).join(" · ");
+  var sub=n<1?"Aún no se han leído mediciones de los PDF":n<2?"1 medición ("+esc(fmtDate(z.date))+") leída · aún no hay evolución":n+" mediciones · desde el "+esc(fmtDate(a.date))+": "+M.map(function(m){var d=ds(m[0]);return d?(m[0]==="musculo"?"músculo ":m[0]==="grasa"?"grasa ":"peso ")+d+m[2]:"";}).filter(Boolean).join(" · ");
+  if(nPdf>n)sub+=" · hay "+nPdf+" PDF de valoración";
   var body="";
   if(op){
-    body='<div class="evo card" style="margin:0;border-top-left-radius:0;border-top-right-radius:0">'+M.map(function(m){
+    var diag=S.evoDiag&&S.evoDiag.k===S.fk?'<div class="note small" style="grid-column:1/-1;margin:0"><strong>Resultado de la lectura</strong><br>'+S.evoDiag.lines.map(esc).join("<br>")+'</div>':"";
+    var rd='<div style="grid-column:1/-1"><p class="small muted" style="margin:0 0 .4rem">La gráfica usa las mediciones leídas de los PDF de la báscula ('+n+' leída'+(n===1?"":"s")+' de '+nPdf+' PDF de valoración).</p><button class="btn sm" data-act="evoReread"'+(S.busy?" disabled":"")+'>Releer los PDF de la báscula</button></div>';
+    body='<div class="evo card" style="margin:0;border-top-left-radius:0;border-top-right-radius:0">'+rd+diag+M.map(function(m){
       var vs=rows.map(function(r){return Number(r[m[0]]);}).filter(function(v){return isFinite(v);});
       if(!vs.length)return "";
       var d=ds(m[0]),dn=d?Number(d.replace(",",".")):0,good=m[3]?dn>0:dn<0,col=!d||dn===0?"#64748b":good?"#16a34a":"#d97706";
@@ -2049,6 +2053,27 @@ var actions={
   noteDel:function(d){S.noteDel=d.id;S.noRestore=true;render();},
   noteDelNo:function(){S.noteDel=null;S.noRestore=true;render();},
   noteDelYes:function(d){var kk=S.fk;S.noteDel=null;run(async function(){var r=await api("note-del",{method:"POST",headers:fHeaders(kk),body:{tkey:kk,id:d.id}});S.fnotes[kk]={items:r.items,teams:r.teams};refreshNoteAlert(kk,r.items);},"");},
+  evoReread:function(){
+    var k=S.fk,f=S.fdata&&S.fdata.ficha;if(!f||!window.MFTanita)return;
+    run(async function(){
+      var hd=fHeaders(k),t=S.teachers[k],lines=[],n=0;
+      var docs=(f.docs||[]).filter(function(d){return docCat(d)==="valoracion"&&String(d.ext).toLowerCase()==="pdf";});
+      for(var i=0;i<docs.length;i++){
+        var d=docs[i],nm=d.name;
+        try{
+          var r=await fetch("/api/doc?tkey="+encodeURIComponent(k)+"&id="+encodeURIComponent(d.id),{headers:hd});
+          if(!r.ok){lines.push(nm+": no se pudo descargar.");continue;}
+          var o=await MFTanita.read(new File([await r.blob()],nm,{type:"application/pdf"}));
+          if(!o){lines.push(nm+": no es un informe de la báscula que la app sepa leer.");continue;}
+          if(t&&!MFTanita.sameName(o.name,t.name)){lines.push(nm+": el nombre del informe ("+o.name+") no coincide con el de la ficha.");await api("tanita-set",{method:"POST",headers:hd,body:{tkey:k,done:[d.id],tn:""}});continue;}
+          await api("tanita-set",{method:"POST",headers:hd,body:{tkey:k,done:[d.id],tn:MFTanita.pack(o)}});
+          n++;lines.push(nm+": leído · medición del "+o.date+" ("+(o.rows?o.rows.length:1)+" fila"+((o.rows&&o.rows.length!==1)?"s":"")+" de historial).");
+        }catch(e){lines.push(nm+": error al leerlo.");}
+      }
+      var rr=await api("ficha?tkey="+encodeURIComponent(k),{headers:hd});
+      S.fdata.ficha=rr.ficha||S.fdata.ficha;S.evoDiag={k:k,lines:lines.length?lines:["No hay PDF de valoración en esta ficha."]};
+    },"Lectura terminada.");
+  },
   docToggle:function(d){S.docOpen=S.docOpen||{};S.docOpen[d.c]=!S.docOpen[d.c];S.noRestore=true;render();},
   rankTab:function(d){S.rankTab=d.t==='pr'?'pr':'eq';S.noRestore=true;render();},
   rankOpen:function(){
