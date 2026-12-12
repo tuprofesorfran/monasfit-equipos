@@ -428,7 +428,8 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 .stu-chip{display:inline-block;margin-left:.5rem;font-size:.7rem;font-weight:600;padding:.1rem .55rem;border-radius:999px;background:#0f766e;color:#fff;vertical-align:middle}
 .stu-note{background:#f0fdfa;border-left:4px solid #0f766e;padding:.5rem .7rem;margin:0 0 .7rem;font-size:.85rem;border-radius:0 8px 8px 0}
 .sfold:has(.stu-chip)>.sfold-h{border-color:#0f766e}
-.chip-soon{white-space:nowrap;border-style:dashed!important}
+.chip.chip-soon{white-space:nowrap;background:#dcfce7;color:#166534;border:1.5px solid #16a34a;font-weight:600}
+.chip.chip-soon[aria-pressed="true"]{background:#16a34a;color:#fff;border-color:#15803d}
 /* v1.55.0 Ficha más corta: documentos arriba y ranking/valoración plegados */
 .fchips{margin:.2rem 0 .6rem}.fchip{display:inline-block;font-size:.8rem;padding:.15rem .6rem;border-radius:999px;background:rgba(0,0,0,.06);margin:0 .3rem .3rem 0}
 .sfold{margin:.5rem 0}.sfold-h{display:flex;width:100%;align-items:center;gap:.6rem;padding:.7rem .8rem;border:1px solid rgba(0,0,0,.14);border-radius:12px;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
