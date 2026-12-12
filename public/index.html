@@ -430,6 +430,8 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 .sfold:has(.stu-chip)>.sfold-h{border-color:#0f766e}
 .chip.chip-soon{white-space:nowrap;background:#dcfce7;color:#166534;border:1.5px solid #16a34a;font-weight:600}
 .chip.chip-soon[aria-pressed="true"]{background:#16a34a;color:#fff;border-color:#15803d}
+.dc-menu{--dc:#16a34a;--dc-rgb:22,163,74;--dc-ink:#fff}.dc-nutricion{--dc:#0f766e;--dc-rgb:15,118,110;--dc-ink:#fff}.dc-consentimiento{--dc:#7c3aed;--dc-rgb:124,58,237;--dc-ink:#fff}
+.upnut .upbtn{font-size:.74rem;padding-left:.2rem;padding-right:.2rem}.evo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;padding:.7rem}.evo>div{border:1px solid rgba(0,0,0,.1);border-radius:10px;padding:.5rem .6rem;background:#fff}.evo b{font-size:1.05rem}.evo .d{font-size:.8rem;font-weight:600}
 /* v1.55.0 Ficha más corta: documentos arriba y ranking/valoración plegados */
 .fchips{margin:.2rem 0 .6rem}.fchip{display:inline-block;font-size:.8rem;padding:.15rem .6rem;border-radius:999px;background:rgba(0,0,0,.06);margin:0 .3rem .3rem 0}
 .sfold{margin:.5rem 0}.sfold-h{display:flex;width:100%;align-items:center;gap:.6rem;padding:.7rem .8rem;border:1px solid rgba(0,0,0,.14);border-radius:12px;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
@@ -960,11 +962,14 @@ function vTeachers(){
   });
   return html;
 }
-var DOC_CATS=[["valoracion","COMPOSICIÓN CORPORAL"],["parq","PAR-Q"],["prescripcion","PRESCRIPCIÓN"],["otro","OTRO DOCUMENTO"]];
-function docIcon(x,dc){if(dc==="valoracion")return "🧍";if(dc==="parq")return "🩺";if(dc==="prescripcion")return "🏋️";var n=((x.name||"")+"").toLowerCase();if(/\.pdf$/.test(n))return "📕";if(/\.(png|jpe?g|webp)$/.test(n))return "🖼️";if(/\.docx?$/.test(n))return "📝";if(/\.xlsx?$/.test(n))return "📊";return "📄";}
+var DOC_CATS=[["valoracion","COMPOSICIÓN CORPORAL"],["parq","PAR-Q"],["prescripcion","PRESCRIPCIÓN"],["nutricion","CUESTIONARIO DE NUTRICIÓN"],["consentimiento","CONSENTIMIENTO DE NUTRICIÓN"],["menu","MENÚ"],["otro","OTRO DOCUMENTO"]];
+function docIcon(x,dc){if(dc==="valoracion")return "🧍";if(dc==="parq")return "🩺";if(dc==="prescripcion")return "🏋️";if(dc==="menu")return "🍽️";if(dc==="nutricion")return "🥗";if(dc==="consentimiento")return "✍️";var n=((x.name||"")+"").toLowerCase();if(/\.pdf$/.test(n))return "📕";if(/\.(png|jpe?g|webp)$/.test(n))return "🖼️";if(/\.docx?$/.test(n))return "📝";if(/\.xlsx?$/.test(n))return "📊";return "📄";}
 function docLabel(c){for(var i=0;i<DOC_CATS.length;i++)if(DOC_CATS[i][0]===c)return DOC_CATS[i][1];return "OTRO DOCUMENTO";}
 function guessCat(n){
   var s=String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  if(/consentimiento/.test(s))return "consentimiento";
+  if(/nutri|intoleranc|alergi/.test(s))return "nutricion";
+  if(/\bmenu\b|dieta/.test(s))return "menu";
   if(/par-?q|cuestionario/.test(s))return "parq";
   if(/tan[iy]ta|valoraci|composici|inicial|antropom/.test(s))return "valoracion";
   if(/rutina|entren|prescrip|hipertrofia|full ?body|marta-y-guillermo|monasfit/.test(s))return "prescripcion";
@@ -974,6 +979,7 @@ function docCat(x){return x.cat&&docLabel(x.cat)!=="OTRO DOCUMENTO"||x.cat==="ot
 function upBtns(act){
   var acc='.pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx',L=[["valoracion","📊","Composición corporal"],["parq","📋","PAR-Q"],["prescripcion","🏋️","Prescripción"]];
   return '<div class="upbtns">'+L.map(function(c){return '<label class="upbtn dc-'+c[0]+'"><input type="file" class="upin" data-change="'+act+'" data-cat="'+c[0]+'" accept="'+acc+'"><span class="upic" aria-hidden="true">'+c[1]+'</span><span>'+c[2]+'</span></label>';}).join("")+'</div>'+
+    '<p class="small muted" style="margin:.6rem 0 .2rem">🥗 Servicio de nutrición (próximamente)</p><div class="upbtns upnut">'+[["menu","🍽️","Menú"],["nutricion","🥗","Cuestionario"],["consentimiento","✍️","Consentimiento"]].map(function(c){return '<label class="upbtn dc-'+c[0]+'"><input type="file" class="upin" data-change="'+act+'" data-cat="'+c[0]+'" accept="'+acc+'"><span class="upic" aria-hidden="true">'+c[1]+'</span><span>'+c[2]+'</span></label>';}).join("")+'</div>'+
     '<label class="small muted upother"><input type="file" class="upin" data-change="'+act+'" data-cat="otro" accept="'+acc+'">¿Es otro tipo de documento? <u>Súbelo aquí</u></label>';
 }
 function catOpts(sel,blank){var o=blank?'<option value="">Elige el tipo…</option>':"";DOC_CATS.forEach(function(c){o+='<option value="'+c[0]+'"'+(sel===c[0]?" selected":"")+'>'+c[1]+'</option>';});return o;}
@@ -1206,6 +1212,30 @@ function vNotes(d,role){
   var op=S.secOpen.notes!==undefined?!!S.secOpen.notes:canW;
   return '<div class="sfold"><button class="sfold-h'+(act.length&&!op?' sfold-alert':'')+'" data-act="secToggle" data-c="notes" aria-expanded="'+op+'"><span class="dgrp-t"><strong>📝 Notas del alumnado</strong><span class="stu-chip">Espacio del alumnado</span><span class="muted small" style="display:block">'+sub+'</span></span>'+(act.length&&!op?'<span class="sfold-n">'+act.length+(act.length===1?" molestia":" molestias")+'</span>':'')+'<span class="dgrp-a" aria-hidden="true">'+(op?"▲":"▼")+'</span></button>'+(op?'<div class="card" style="margin-top:0;border-top-left-radius:0;border-top-right-radius:0">'+html+'</div>':'')+'</div>';
 }
+function evoSvg(vals,color){
+  var n=vals.length,mn=Math.min.apply(null,vals),mx=Math.max.apply(null,vals),pad=(mx-mn)||1,W=140,H=44,pts=vals.map(function(v,i){return [n>1?4+i*(W-8)/(n-1):W/2,H-4-((v-mn)/pad)*(H-10)];});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'" aria-hidden="true"><polyline fill="none" stroke="'+color+'" stroke-width="2" points="'+pts.map(function(p){return p[0].toFixed(1)+","+p[1].toFixed(1);}).join(" ")+'"/>'+pts.map(function(p){return '<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="2.8" fill="'+color+'"/>';}).join("")+'</svg>';
+}
+function vEvo(f){
+  var rows=((f.tanita&&f.tanita.rows)||[]).filter(function(r){return r&&r.date;}).slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date));});
+  if(!rows.length)return "";
+  S.secOpen=S.secOpen||{};
+  var op=!!S.secOpen.evo,n=rows.length,a=rows[0],z=rows[n-1];
+  var M=[["peso","Peso"," kg",false],["grasa","Grasa corporal"," %",false],["musculo","Masa muscular"," kg",true]];
+  var f1=function(x){return String(Math.round(x*10)/10).replace(".",",");};
+  var ds=function(k,good){var u=a[k],v=z[k];if(u==null||v==null||n<2)return "";var d=Math.round((v-u)*10)/10;return (d>0?"+":"")+f1(d);};
+  var sub=n<2?"1 medición ("+esc(fmtDate(z.date))+") · aún no hay evolución":n+" mediciones · desde el "+esc(fmtDate(a.date))+": "+M.map(function(m){var d=ds(m[0]);return d?(m[0]==="musculo"?"músculo ":m[0]==="grasa"?"grasa ":"peso ")+d+m[2]:"";}).filter(Boolean).join(" · ");
+  var body="";
+  if(op){
+    body='<div class="evo card" style="margin:0;border-top-left-radius:0;border-top-right-radius:0">'+M.map(function(m){
+      var vs=rows.map(function(r){return Number(r[m[0]]);}).filter(function(v){return isFinite(v);});
+      if(!vs.length)return "";
+      var d=ds(m[0]),dn=d?Number(d.replace(",",".")):0,good=m[3]?dn>0:dn<0,col=!d||dn===0?"#64748b":good?"#16a34a":"#d97706";
+      return '<div><div class="small muted">'+m[1]+'</div><b>'+f1(vs[vs.length-1])+m[2]+'</b> '+(d?'<span class="d" style="color:'+col+'">'+d+m[2]+'</span>':'')+evoSvg(vs,col)+'<div class="small muted">'+vs.length+(vs.length===1?" medición":" mediciones")+'</div></div>';
+    }).join("")+'</div>';
+  }
+  return '<div class="sfold"><button class="sfold-h" data-act="secToggle" data-c="evo" aria-expanded="'+op+'"><span class="dgrp-t"><strong>📈 Evolución corporal</strong><span class="muted small" style="display:block">'+sub+'</span></span><span class="dgrp-a" aria-hidden="true">'+(op?"▲":"▼")+'</span></button>'+body+'</div>';
+}
 function vFicha(){
   var k=S.fk,d=S.fdata,f=d.ficha,p=d.prescription;
   var who=d.role==="key"?"Has entrado con tu clave personal.":(d.role==="admin"?"Acceso de coordinación.":"Acceso como equipo: puedes consultar, descargar y subir documentos de cualquier profesor.");
@@ -1263,7 +1293,7 @@ function vFicha(){
       '<button class="btn sm primary" data-act="fDown" data-id="'+esc(x.id)+'">⬇ Descargar</button>'+
       (ro?"":(S.confirmDoc===x.id?'<button class="btn sm danger" data-act="fDelDocYes" data-id="'+esc(x.id)+'">Borrar</button><button class="btn sm" data-act="fDelDocNo">No</button>':'<button class="btn sm" data-act="fDelDoc" data-id="'+esc(x.id)+'">Borrar</button>'))+'</div></div>';
   };
-  var GR=[["valoracion","Valoraciones corporales"],["parq","PAR-Q"],["prescripcion","Prescripciones"],["otro","Otros documentos"]];
+  var GR=[["valoracion","Valoraciones corporales"],["parq","PAR-Q"],["prescripcion","Prescripciones"],["menu","Menús"],["nutricion","Cuestionarios de nutrición"],["consentimiento","Consentimientos de nutrición"],["otro","Otros documentos"]];
   S.docOpen=S.docOpen||{};
   GR.forEach(function(g){
     var L=(f.docs||[]).filter(function(x){return docCat(x)===g[0];}).sort(function(a,b){return b.at-a.at;});
@@ -1285,6 +1315,7 @@ function vFicha(){
     if(f.rank&&f.rank.on){rsub="Cargando tu posición…";if(S.rank&&S.rank.cats){var best=null;S.rank.cats.forEach(function(c){if(c.me&&(!best||c.me.pos<best.pos))best={pos:c.me.pos,t:c.title};});rsub=best?"Vas "+best.pos+".º en «"+esc(best.t)+"»":"Todavía no apareces en ninguna categoría";}}
     html+=fold("rank","🏅 Ranking MonasFIT del profesorado",rsub,"",rk);
   }
+  html+=vEvo(f);
   html+=vNotes(d,d.role);
   if(d.role==="key")html+='<div class="row" style="margin:1rem 0"><button class="btn" data-act="fLogout">'+(S.frem&&S.frem[S.fk]?"Olvidar mi clave en este móvil":"Cerrar mi ficha en este dispositivo")+'</button></div>';
   return html;

@@ -467,8 +467,11 @@ export async function mailReminders(force) {
   return { sent };
 }
 const docCat = (d) => {
-  if (["valoracion", "parq", "prescripcion", "otro"].includes(d.cat)) return d.cat;
+  if (["valoracion", "parq", "prescripcion", "nutricion", "consentimiento", "menu", "otro"].includes(d.cat)) return d.cat;
   const n = String(d.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/consentimiento/.test(n)) return "consentimiento";
+  if (/nutri|intoleranc|alergi/.test(n)) return "nutricion";
+  if (/\bmenu\b|dieta/.test(n)) return "menu";
   if (/par-?q|cuestionario/.test(n)) return "parq";
   if (/tan[iy]ta|valoraci|composici|inicial|antropom/.test(n)) return "valoracion";
   if (/rutina|entren|prescrip|hipertrofia|full ?body|marta-y-guillermo|monasfit/.test(n)) return "prescripcion";
@@ -478,7 +481,7 @@ async function docSummary(teachersData) {
   const sum = {};
   await Promise.all(Object.keys(teachersData).map(async (tk) => {
     const [f, pr] = await Promise.all([readFicha(tk), store().get("prescriptions/" + tk, { type: "json" })]);
-    const c = { valoracion: 0, parq: 0, prescripcion: pr ? 1 : 0, otro: 0 };
+    const c = { valoracion: 0, parq: 0, prescripcion: pr ? 1 : 0, nutricion: 0, consentimiento: 0, menu: 0, otro: 0 };
     (f.docs || []).forEach((d) => { c[docCat(d)]++; });
     if ((f.valoraciones || []).length) c.valoracion += f.valoraciones.length;
     sum[tk] = c;
@@ -1048,7 +1051,7 @@ const normKey = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const keyHash = (salt, k) => createHash("sha256").update(salt + ":" + normKey(k)).digest("hex");
 const TKEY_RE = /^[a-z0-9-]{1,80}$/;
 const MAX_DOC = 4 * 1024 * 1024;
-const DOC_CATS = ["valoracion", "parq", "prescripcion", "otro"];
+const DOC_CATS = ["valoracion", "parq", "prescripcion", "nutricion", "consentimiento", "menu", "otro"];
 const DOC_TYPES = {
   pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp",
   txt: "text/plain; charset=utf-8", docx: "application/octet-stream", xlsx: "application/octet-stream",
@@ -1113,7 +1116,7 @@ async function fichaAccess(req, tkey, admin) {
 
 // Envía al correo del profesor el documento que acaban de subir a su ficha. Devuelve el correo si se envió.
 const MAIL_DOC_MAX = 2.8 * 1024 * 1024; // Brevo admite ~4 MB por correo y el adjunto engorda un tercio al codificarse
-const CAT_TXT = { valoracion: "valoración corporal", parq: "PAR-Q", prescripcion: "prescripción de entrenamiento", otro: "documento" };
+const CAT_TXT = { valoracion: "valoración corporal", parq: "PAR-Q", prescripcion: "prescripción de entrenamiento", menu: "tu menú de nutrición", nutricion: "cuestionario de nutrición", consentimiento: "consentimiento de nutrición", otro: "documento" };
 async function mailDocToTeacher(tkey, doc) {
   if (!process.env.BREVO_API_KEY || !process.env.MAIL_SENDER) return "";
   const emails = await read("emails");
@@ -1680,7 +1683,7 @@ async function fichaRoutes(route, req, url, admin) {
       // Si lo sube el alumnado (o el coordinador), el documento también le llega al profesor a su correo corporativo.
       let mailed = "";
       if (role !== "key") {
-        try { mailed = await mailDocToTeacher(tkey, { name, ext, cat, buf }); } catch (e) { mailed = ""; }
+        try { mailed = (cat === "nutricion" || cat === "consentimiento") ? "" : await mailDocToTeacher(tkey, { name, ext, cat, buf }); } catch (e) { mailed = ""; }
       }
       return json({ role, ficha: rec, mailed, tanita });
     });
