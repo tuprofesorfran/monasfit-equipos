@@ -9,6 +9,7 @@ import { createHash, randomBytes, timingSafeEqual, createECDH, createPrivateKey,
 export const config = { path: "/api/*" };
 
 const TEAMS = 12;
+const NOTE_KINDS = ["carga", "molestia", "cambio", "otra"];
 const KEYS = ["config", "teams", "teachers", "bookings", "settings"];
 // Franjas en las que el alumnado está en el aula Ateca (se repiten cada semana).
 // Se pueden cambiar en Gestión → Disponibilidad para reservar.
@@ -1280,6 +1281,58 @@ async function fichaRoutes(route, req, url, admin) {
       return json({ ok: true, tanita: tn ? "ok" : "no" });
     });
   }
+  // Notas de los equipos en la ficha de cada profesor (cargas, molestias, cambios de rutina)
+  if (route === "note-list" && req.method === "GET") {
+    const tkey = q("tkey");
+    await fichaAccess(req, tkey, admin);
+    const items = (await store().get("notes/" + tkey, { type: "json" })) || [];
+    const tm = (await read("teams")).data || {};
+    const teams = {};
+    for (const n of items) if (!teams[n.team]) teams[n.team] = str(tm[n.team] && tm[n.team].members, 120);
+    return json({ items, teams });
+  }
+  if ((route === "note-save" || route === "note-resolve" || route === "note-del") && req.method === "POST") {
+    const b = await readJson(req);
+    const tkey = str(b && b.tkey, 80);
+    const role = await fichaAccess(req, tkey, admin);
+    const myTeam = role === "team" ? int(req.headers.get("x-team"), 1, TEAMS) : null;
+    if (route === "note-save" && role !== "team" && role !== "admin") fail("Solo los equipos pueden dejar notas.");
+    if (route === "note-del" && role !== "team" && role !== "admin") fail("Solo el equipo que la escribió o la coordinación pueden borrar una nota.");
+    return withLock(async () => {
+      const list = (await store().get("notes/" + tkey, { type: "json" })) || [];
+      const id = str(b && b.id, 40);
+      const i = id ? list.findIndex((x) => x.id === id) : -1;
+      if (route !== "note-save" && i < 0) fail("Esa nota ya no existe.");
+      if (route === "note-save") {
+        const text = str(b && b.text, 300).trim();
+        if (!text) fail("Escribe la nota.");
+        const kind = NOTE_KINDS.includes(b && b.kind) ? b.kind : "otra";
+        const team = role === "admin" ? int(b && b.team, 1, TEAMS) : myTeam;
+        if (!team) fail("Elige el equipo.");
+        if (i >= 0) {
+          if (role !== "admin" && list[i].team !== myTeam) fail("Solo el equipo que escribió la nota puede editarla.");
+          list[i] = { ...list[i], kind, text, edited: Date.now() };
+        } else {
+          if (list.length >= 200) fail("Esta ficha tiene demasiadas notas. Pide a la coordinación que borre las antiguas.");
+          list.unshift({ id: randomBytes(5).toString("hex"), team, date: madridNow().date, kind, text, resolved: false, at: Date.now() });
+        }
+      } else if (route === "note-resolve") {
+        list[i] = { ...list[i], resolved: !!(b && b.resolved), resolvedAt: Date.now(), resolvedBy: role === "admin" ? "coordinación" : role === "key" ? "profesor" : "equipo " + myTeam };
+      } else {
+        if (role !== "admin" && list[i].team !== myTeam) fail("Solo el equipo que escribió la nota puede borrarla.");
+        list.splice(i, 1);
+      }
+      await store().setJSON("notes/" + tkey, list);
+      const idx = (await store().get("noteidx", { type: "json" })) || {};
+      const n = list.filter((x) => x.kind === "molestia" && !x.resolved).length;
+      if (n) idx[tkey] = n; else delete idx[tkey];
+      await store().setJSON("noteidx", idx);
+      const tm = (await read("teams")).data || {};
+      const teams = {};
+      for (const x of list) if (!teams[x.team]) teams[x.team] = str(tm[x.team] && tm[x.team].members, 120);
+      return json({ ok: true, items: list, teams });
+    });
+  }
   if (route === "ranking-top" && req.method === "GET") {
     const v = await rankView("", false);
     return json({ cats: v.cats.map((c) => ({ id: c.id, title: c.title, top: c.top })), n: v.n, at: v.at });
@@ -1850,6 +1903,7 @@ const handle = async (req) => {
       const pKeys = admin ? s.list({ prefix: "keys/" }) : null;
       const pRate = s.list({ prefix: "ratings/" }).then(async (rl) => ({ rl, rr: await Promise.all(rl.blobs.map((b) => s.get(b.key, { type: "json" }))) }));
       const pNot = noticesFor(admin);
+      const pNoteIdx = s.get("noteidx", { type: "json" }).catch(() => null);
       [pPres, pTK, pEm, pKeys, pRate, pNot].forEach((x) => x && x.catch && x.catch(() => {}));
       const [cfg, teams, teachers, bookings, settings] = await Promise.all(KEYS.map(read));
       const recs = await pPres;
@@ -1902,7 +1956,8 @@ const handle = async (req) => {
         rateDue = rateDueOf(teachers.data[mytk], mytk, bookings.data, i >= 0 ? rr[i] : {});
         rateTk = mytk;
       }
-      return json({ config: cfg, teams, teachers, bookings: bookingsOut, settings, prescriptions, admin, keys, emailMode, emails: emailList, ratings, ranking, teamKeysSet, notices: await pNot, ...(rateTk ? { rateDue, rateTk } : {}) });
+      const noteAlerts = admin || (team && teamOk) ? (await pNoteIdx) || {} : undefined;
+      return json({ config: cfg, teams, teachers, bookings: bookingsOut, ...(noteAlerts ? { noteAlerts } : {}), settings, prescriptions, admin, keys, emailMode, emails: emailList, ratings, ranking, teamKeysSet, notices: await pNot, ...(rateTk ? { rateDue, rateTk } : {}) });
     }
 
     {
