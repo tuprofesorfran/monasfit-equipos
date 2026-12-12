@@ -428,6 +428,7 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 .stu-chip{display:inline-block;margin-left:.5rem;font-size:.7rem;font-weight:600;padding:.1rem .55rem;border-radius:999px;background:#0f766e;color:#fff;vertical-align:middle}
 .stu-note{background:#f0fdfa;border-left:4px solid #0f766e;padding:.5rem .7rem;margin:0 0 .7rem;font-size:.85rem;border-radius:0 8px 8px 0}
 .sfold:has(.stu-chip)>.sfold-h{border-color:#0f766e}
+.chip-soon{white-space:nowrap;border-style:dashed!important}
 /* v1.55.0 Ficha más corta: documentos arriba y ranking/valoración plegados */
 .fchips{margin:.2rem 0 .6rem}.fchip{display:inline-block;font-size:.8rem;padding:.15rem .6rem;border-radius:999px;background:rgba(0,0,0,.06);margin:0 .3rem .3rem 0}
 .sfold{margin:.5rem 0}.sfold-h{display:flex;width:100%;align-items:center;gap:.6rem;padding:.7rem .8rem;border:1px solid rgba(0,0,0,.14);border-radius:12px;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
@@ -1625,9 +1626,10 @@ function bookModal(st,today,last,tk){
     '<label>¿Qué necesitas?</label><div class="filters">'+
     '<button class="chip" data-act="btype" data-t="V" aria-pressed="'+(S.btype==="V")+'">Valoración (V)</button>'+
     '<button class="chip" data-act="btype" data-t="E" aria-pressed="'+(S.btype==="E")+'">Entrenamiento (E)</button>'+
-    '<button class="chip" data-act="btype" data-t="VE" aria-pressed="'+(S.btype==="VE")+'">Valoración + entrenamiento</button></div>'+
-    '<p class="muted small" style="margin:.4rem 0 .7rem">'+(S.btype==="VE"?(vCount(c.list)?"<strong>En esta franja ya hay una valoración</strong>, así que no cabe valoración + entrenamiento en la misma hora. Elige otra franja, o reserva solo entrenamiento.":"Reservas la franja entera: la <strong>valoración</strong> primero (unos 30 min) y a continuación tu <strong>entrenamiento</strong>, con el mismo equipo."):S.btype==="V"?(vFull?"<strong>Esta franja ya tiene las 2 valoraciones posibles</strong> (solo se pueden hacer 2 por hora). Elige otra franja o reserva un entrenamiento.":"Solo se hacen 2 valoraciones por franja: tu hora sería la <strong>"+vNext+"</strong>. La valoración la hace siempre el mismo equipo; si ya te valoraron, volverá a ser ese equipo."):"El entrenamiento guiado va rotando entre los equipos. Al reservar verás cuál te toca.")+'</p>'+
-    '<div class="row"><button class="btn cta" data-act="doBook"'+((S.busy||(S.btype==="V"&&vFull)||(S.btype==="VE"&&vCount(c.list)>0))?" disabled":"")+'>'+(S.btype==="VE"?"Reservar valoración + entrenamiento":S.btype==="V"?"Reservar valoración":"Reservar entrenamiento")+'</button><button class="btn" data-act="noBook">Cancelar</button></div></div></div>';
+    '<button class="chip" data-act="btype" data-t="VE" aria-pressed="'+(S.btype==="VE")+'">Valoración + entrenamiento</button>'+
+    '<button class="chip chip-soon" data-act="btype" data-t="N" aria-pressed="'+(S.btype==="N")+'">Servicio de nutrición (próximamente)</button></div>'+
+    '<p class="muted small" style="margin:.4rem 0 .7rem">'+(S.btype==="N"?"<strong>🍳 Ten paciencia, lo estamos cocinando.</strong> El servicio de nutrición estará disponible próximamente.":S.btype==="VE"?(vCount(c.list)?"<strong>En esta franja ya hay una valoración</strong>, así que no cabe valoración + entrenamiento en la misma hora. Elige otra franja, o reserva solo entrenamiento.":"Reservas la franja entera: la <strong>valoración</strong> primero (unos 30 min) y a continuación tu <strong>entrenamiento</strong>, con el mismo equipo."):S.btype==="V"?(vFull?"<strong>Esta franja ya tiene las 2 valoraciones posibles</strong> (solo se pueden hacer 2 por hora). Elige otra franja o reserva un entrenamiento.":"Solo se hacen 2 valoraciones por franja: tu hora sería la <strong>"+vNext+"</strong>. La valoración la hace siempre el mismo equipo; si ya te valoraron, volverá a ser ese equipo."):"El entrenamiento guiado va rotando entre los equipos. Al reservar verás cuál te toca.")+'</p>'+
+    '<div class="row"><button class="btn cta" data-act="doBook"'+((S.busy||S.btype==="N"||(S.btype==="V"&&vFull)||(S.btype==="VE"&&vCount(c.list)>0))?" disabled":"")+'>'+(S.btype==="N"?"Reservar (no disponible aún)":S.btype==="VE"?"Reservar valoración + entrenamiento":S.btype==="V"?"Reservar valoración":"Reservar entrenamiento")+'</button><button class="btn" data-act="noBook">Cancelar</button></div></div></div>';
   return h;
 }
 function vReservar(){
@@ -1911,10 +1913,11 @@ var actions={
   btype:function(d){S.btype=d.t;render();},
   wkPrev:function(){S.weekOff=Math.max(0,S.weekOff-1);S.confirmBook=null;render();},
   wkNext:function(){S.weekOff++;S.confirmBook=null;render();},
-  pick:function(d){S.confirmBook={date:d.d,slot:Number(d.s)};render();},
+  pick:function(d){if(S.btype==="N")S.btype="E";S.confirmBook={date:d.d,slot:Number(d.s)};render();},
   noBook:function(){S.confirmBook=null;render();},
   closeDone:function(){S.lastBook=null;render();},
   doBook:function(){
+    if(S.btype==="N")return;
     var c=S.confirmBook;if(!c)return;
     var who;
     if(S.emailMode){
