@@ -505,7 +505,7 @@ var S={admin:false,adminPass:"",code:"",needCode:false,loaded:false,err:"",
   name:"",btype:"E",tokens:{},lastBook:null,confirmBook:null,confirmCancel:null,weekOff:0,sd:null,scrollTop:false,scrollSel:false,
   editing:null,open:{},filter:"all",showPast:false,confirmDel:null,msg:"",msgKind:"ok",busy:false,
   bulkErr:[],noRestore:false,scrollEditor:false,
-  keys:{},fk:null,fdata:null,fpass:{},fAsk:null,fErr:"",fnew:null,confirmKey:null,confirmDoc:null,confirmVal:null,showArch:false,fall:null,impErr:[],emailMode:false,emails:{},email:"",myTk:"",needName:false,consentOpen:false,consentOk:false,ratings:[],ranking:[],rankOpen:false,rdraft:{},teamKeysSet:{},teamKeys:{},askTeam:null,tkErr:"",tnew:null};
+  keys:{},fk:null,fdata:null,fpass:{},fAsk:null,fErr:"",fnew:null,confirmKey:null,confirmDoc:null,confirmVal:null,showArch:false,fall:null,impErr:[],emailMode:false,emails:{},email:"",myTk:"",needName:false,pendingMail:null,consentOpen:false,consentOk:false,ratings:[],ranking:[],rankOpen:false,rdraft:{},teamKeysSet:{},teamKeys:{},askTeam:null,tkErr:"",tnew:null};
 
 var $app=document.getElementById("app");
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -1616,6 +1616,7 @@ function bookDone(r){
   return '<div class="card done" role="status"><p class="eyebrow">Reserva hecha</p><strong>'+esc(b.teacher)+'</strong><span class="badge b-'+b.type+'">'+typeName(b.type,b)+'</span>'+
     '<p>'+esc(fmtDate(b.date))+' · '+bTime(b)+'</p>'+
     '<div class="big">'+(b.type==="V"?"Te valora el equipo ":"Te entrena el equipo ")+b.team+'</div>'+
+    (r.key?'<div class="note" style="border:2px solid #0f766e"><strong>🔑 Tu clave de ficha</strong><div class="big" style="letter-spacing:.15em">'+esc(r.key)+'</div><p class="small" style="margin:0">Guárdala: te la pide la app al abrir tu ficha (pestaña Profesorado). También te la hemos enviado por correo.</p></div>':'')+
     (r.members?'<p>'+esc(r.members)+'</p>':'')+
     (b.conf==="pending"?'<p class="small">⏳ El equipo tiene que confirmar la sesión. Si no puede, pasará automáticamente a otro equipo y verás el cambio en «Mis reservas».</p>':'')+
     (b.type==="V"?'<p class="small">Será normalmente este equipo quien te valore.'+(b.ve?' <strong>Al acabar la valoración, el mismo equipo te entrenará</strong> en lo que queda de la hora.':'')+'</p>':'')+
@@ -1717,6 +1718,7 @@ function vReservar(){
     });
     html+='</div>';
   }
+  if(S.pendingMail)html+='<div class="sheet-bg" data-act="closePending"><div class="sheet"><div class="card done" role="status"><p class="eyebrow">Un paso más</p><strong>📧 Revisa tu correo</strong><p>Te hemos enviado un mensaje a <strong>'+esc(S.pendingMail)+'</strong>. Pulsa el enlace que lleva para confirmar que es tuyo: así se termina tu reserva y recibirás tu clave de ficha.</p><p class="small">Vale 24 horas. Si no lo ves, mira en spam.</p><div class="row" style="margin-top:.6rem"><button class="btn sm" data-act="closePending">Entendido</button></div></div></div></div>';
   if(S.lastBook)html+='<div class="sheet-bg" data-act="closeDone"><div class="sheet">'+bookDone(S.lastBook)+'</div></div>';
   else html+=bookModal(st,today,last,tk);
   return html;
@@ -1972,6 +1974,7 @@ var actions={
   noBook:function(){S.confirmBook=null;S.consentOpen=false;S.consentOk=false;render();},
   consentToggle:function(){S.consentOk=!S.consentOk;S.noRestore=true;render();},
   consentInfo:function(){S.consentOpen=!S.consentOpen;S.noRestore=true;render();},
+  closePending:function(){S.pendingMail=null;render();},
   closeDone:function(){S.lastBook=null;render();},
   doBook:function(){
     if(S.btype==="N")return;
@@ -1995,6 +1998,7 @@ var actions={
     run(async function(){
       try{
         var r=await api("book",{method:"POST",body:Object.assign({type:S.btype==="VE"?"V":S.btype,ve:S.btype==="VE",date:c.date,slot:c.slot},who)});
+        if(r.pending){S.pendingMail=r.email;S.confirmBook=null;S.needName=false;S.consentOk=false;S.consentOpen=false;S.scrollTop=true;return;}
         S.tokens[r.booking.id]=r.token;saveTokens();S.lastBook=r;S.confirmBook=null;S.scrollTop=true;S.needName=false;
         if(S.emailMode){S.myTk=r.booking.tkey;lsSet("monasfit.tkey",S.myTk);}
         await refresh();
@@ -2406,6 +2410,18 @@ async function init(){
     if(bad){S.adminPass="";S.admin=false;ssSet("monasfit.admin","");ssSet("monasfit.cacheA","");await refresh();}
   }else{await refresh();}
   render();
+  try{
+    var cq=new URLSearchParams(location.search).get("confirmar");
+    if(cq){
+      history.replaceState(null,"",location.pathname+location.hash);
+      try{
+        var cr=await api("signup-confirm",{method:"POST",body:{token:cq}});
+        S.tokens[cr.booking.id]=cr.token;saveTokens();S.email=cr.email;S.myTk=cr.booking.tkey;lsSet("monasfit.email",cr.email);lsSet("monasfit.tkey",S.myTk);
+        S.lastBook=cr;S.scrollTop=true;await refresh();
+      }catch(e){say(e.message||"No se pudo confirmar el enlace.","err");}
+      render();
+    }
+  }catch(e){}
   // Se actualiza solo con la pestaña visible y sin abusar del servidor (cada 2 minutos como mucho).
   var last=Date.now();
   function tick(){if(document.hidden||S.busy||S.needCode||!S.loaded||Date.now()-last<60000)return;last=Date.now();refresh().then(render);}

@@ -911,6 +911,9 @@ async function book(b) {
         if (nm.length < 2) fail("Es tu primera vez en el proyecto: escribe tu nombre y apellidos para unirte.", { needName: true });
         tk = tkeyOf(nm);
         if (teachers.data[tk]) fail("Ya hay alguien con ese nombre en el proyecto. Pide al coordinador que asocie tu correo.");
+        // Alta nueva: el correo debe confirmarse antes de crear nada (evita altas falsas con correos ajenos).
+        if (!(await store().get("verified/" + digest(em).toString("hex"), { type: "json" })))
+          fail("Confirma tu correo para terminar.", { needVerify: true, vemail: em, vname: nm });
         name = nm;
         newEmail = em;
       }
@@ -1008,6 +1011,54 @@ async function book(b) {
   });
   await bookingMail("book", res.booking, mailTo, res.booking.teacher);
   return res;
+}
+
+/* ---------- Alta de profesorado nuevo con confirmación por correo ---------- */
+const SIGNUP_TTL = 24 * 3600 * 1000;
+async function startSignup(b, em, nm) {
+  if (!(b && b.consent === true)) fail("Para unirte al proyecto debes leer y aceptar el consentimiento informado.", { needName: true, needConsent: true });
+  if (!mailReady()) fail("Ahora mismo no se pueden enviar correos de confirmación. Pide al coordinador que te dé de alta.");
+  // Límites: 3 correos por dirección y hora, 60 en total por hora
+  const hr = Math.floor(Date.now() / 3600000);
+  for (const [k, max, msg] of [["vrate/" + digest(em).toString("hex").slice(0, 24), 3, "Ya te hemos enviado varios correos. Revisa tu bandeja (y el spam) y espera una hora antes de pedir otro."], ["vrate/_all", 60, "Hay demasiadas altas ahora mismo. Inténtalo de nuevo más tarde."]]) {
+    const r = (await store().get(k, { type: "json" })) || {};
+    const n = r.h === hr ? r.n : 0;
+    if (n >= max) fail(msg);
+    await store().setJSON(k, { h: hr, n: n + 1 });
+  }
+  const token = randomBytes(16).toString("hex");
+  const type = b.type === "V" ? "V" : "E";
+  await store().setJSON("pending/" + digest(token).toString("hex"), { at: Date.now(), email: em, name: nm, type, ve: !!b.ve && type === "V", date: str(b.date, 10), slot: int(b.slot, 1, 6) });
+  const first = nm.split(" ")[0];
+  await sendMail(em, nm, "Confirma tu correo · MonasFIT SALUD",
+    "Hola " + first + ",\n\nHas pedido unirte al proyecto MonasFIT SALUD del IES Monastil y reservar una cita. Para confirmar que este correo es tuyo y terminar la reserva, pulsa este enlace (vale 24 horas):\n\n" + SITE_URL() + "/?confirmar=" + token + "\n\nAl confirmarlo recibirás tu clave personal para abrir tu ficha de profesorado.\n\nSi no has sido tú, ignora este mensaje: no se creará nada.\n\nMonasFIT SALUD - IES MONASTIL",
+    { kind: "alta" });
+  return { ok: true, pending: true, email: em };
+}
+async function confirmSignup(token) {
+  if (!/^[a-f0-9]{32}$/.test(token)) fail("Enlace no válido.");
+  const hk = "pending/" + digest(token).toString("hex");
+  const p = await store().get(hk, { type: "json" });
+  if (!p || Date.now() - p.at > SIGNUP_TTL) fail("Este enlace ha caducado o ya se usó. Vuelve a reservar desde la aplicación.");
+  await store().delete(hk);
+  await store().setJSON("verified/" + digest(p.email).toString("hex"), { at: Date.now() });
+  let res;
+  try { res = await book({ email: p.email, name: p.name, type: p.type, ve: p.ve, date: p.date, slot: p.slot, consent: true }); }
+  catch (e) {
+    if (e instanceof Rule) fail("Tu correo ya está confirmado, pero la reserva que pediste ya no está disponible (" + e.message + ") Vuelve a reservar otra franja con tu correo.", { verified: true, email: p.email });
+    throw e;
+  }
+  try { await store().delete("verified/" + digest(p.email).toString("hex")); } catch {}
+  const tk = res.booking.tkey;
+  const key = newKey();
+  const salt = randomBytes(8).toString("hex");
+  await store().setJSON("keys/" + tk, { s: salt, h: keyHash(salt, key), at: Date.now() });
+  try {
+    await sendMail(p.email, p.name, "Tu clave de ficha · MonasFIT SALUD",
+      "Hola " + p.name.split(" ")[0] + ",\n\n¡Bienvenido/a al proyecto! Tu correo está confirmado.\n\nTu clave personal para abrir tu ficha de profesorado (con tus valoraciones y prescripciones) es:\n\n" + key + "\n\nGuárdala. La app te la pide al entrar en tu ficha, dentro de «Profesorado». Si la pierdes, el coordinador puede generarte otra.\n\nMonasFIT SALUD - IES MONASTIL",
+      { kind: "clave" });
+  } catch {}
+  return { ...res, key, email: p.email };
 }
 
 async function cancel(b) {
@@ -1974,7 +2025,16 @@ const handle = async (req) => {
     if (route === "book" && req.method === "POST") {
       let b;
       try { b = await req.json(); } catch { return json({ error: "Petición no válida." }, 400); }
-      return json(await book(b));
+      try { return json(await book(b)); }
+      catch (e) {
+        if (e instanceof Rule && e.data && e.data.needVerify) return json(await startSignup(b, e.data.vemail, e.data.vname));
+        throw e;
+      }
+    }
+    if (route === "signup-confirm" && req.method === "POST") {
+      let b;
+      try { b = await req.json(); } catch { return json({ error: "Petición no válida." }, 400); }
+      return json(await confirmSignup(str(b && b.token, 80)));
     }
     if (route === "confirm" && req.method === "POST") {
       let b;
