@@ -1674,7 +1674,7 @@ function bookModal(st,today,last,tk){
   h+=(S.emailMode?
     '<label for="bk-email" style="margin-top:.2rem">Tu correo corporativo</label>'+
     '<input id="bk-email" data-keep data-change="bkemail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="'+esc(S.email)+'" placeholder="nombre@edu.gva.es">'+
-    '<label for="bk-fullname">Tu nombre y apellidos <span class="muted small">(solo si es tu primera vez)</span></label><input id="bk-fullname" data-keep autocomplete="name" placeholder="Por ejemplo: Laura Justamante">'+
+    '<label for="bk-fullname">Tu nombre y apellidos <span class="muted small">(solo si es tu primera vez)</span></label><input id="bk-fullname" data-keep data-change="bkfn" autocomplete="name" value="'+esc(S.fullName||"")+'" placeholder="Por ejemplo: Laura Justamante">'+
     '<p class="muted small" style="margin:.3rem 0 0">'+(S.needName?'<strong>Es tu primera vez en el proyecto:</strong> escribe tu nombre para darte de alta. ':'Si ya has reservado antes, déjala en blanco. ')+'Después solo necesitarás el correo.</p>':
     '<label for="bk-name" style="margin-top:.2rem">Tu nombre</label><input id="bk-name" data-keep data-change="bkname" autocomplete="off" value="'+esc(S.name)+'" placeholder="Por ejemplo: Laura J."><p class="muted small" style="margin:.3rem 0 0">Escríbelo siempre igual, para que se reconozca tu equipo de valoración.</p>')+
 
@@ -1972,8 +1972,8 @@ var actions={
   wkNext:function(){S.weekOff++;S.confirmBook=null;render();},
   pick:function(d){if(S.btype==="N")S.btype="E";S.confirmBook={date:d.d,slot:Number(d.s)};render();},
   noBook:function(){S.confirmBook=null;S.consentOpen=false;S.consentOk=false;render();},
-  consentToggle:function(){S.consentOk=!S.consentOk;S.noRestore=true;render();},
-  consentInfo:function(){S.consentOpen=!S.consentOpen;S.noRestore=true;render();},
+  consentToggle:function(){var f=document.getElementById("bk-fullname");if(f)S.fullName=f.value;S.consentOk=!S.consentOk;S.noRestore=true;render();},
+  consentInfo:function(){var f=document.getElementById("bk-fullname");if(f)S.fullName=f.value;S.consentOpen=!S.consentOpen;S.noRestore=true;render();},
   closePending:function(){S.pendingMail=null;render();},
   closeDone:function(){S.lastBook=null;render();},
   doBook:function(){
@@ -1985,7 +1985,7 @@ var actions={
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){say("Escribe tu correo corporativo completo antes de reservar.","err");render();return;}
       if(em!==S.email){S.email=em;S.myTk="";lsSet("monasfit.email",em);lsSet("monasfit.tkey","");}
       who={email:em};
-      var fn=val("bk-fullname").trim().replace(/\s+/g," ");
+      var fn=val("bk-fullname").trim().replace(/\s+/g," ");S.fullName=fn;
       if(S.needName&&fn.length<2){say("Escribe tu nombre y apellidos para unirte al proyecto.","err");render();return;}
       if(fn.length>=2)who.name=fn;
     }else{
@@ -1998,7 +1998,7 @@ var actions={
     run(async function(){
       try{
         var r=await api("book",{method:"POST",body:Object.assign({type:S.btype==="VE"?"V":S.btype,ve:S.btype==="VE",date:c.date,slot:c.slot},who)});
-        if(r.pending){S.pendingMail=r.email;S.confirmBook=null;S.needName=false;S.consentOk=false;S.consentOpen=false;S.scrollTop=true;return;}
+        if(r.pending){S.pendingMail=r.email;S.confirmBook=null;S.needName=false;S.consentOk=false;S.consentOpen=false;S.fullName="";S.scrollTop=true;return;}
         S.tokens[r.booking.id]=r.token;saveTokens();S.lastBook=r;S.confirmBook=null;S.scrollTop=true;S.needName=false;
         if(S.emailMode){S.myTk=r.booking.tkey;lsSet("monasfit.tkey",S.myTk);}
         await refresh();
@@ -2307,6 +2307,7 @@ var actions={
 };
 var changes={
   anecFilter:function(){actions.anecFilter();},
+  bkfn:function(el){S.fullName=el.value;},
   consentChk:function(el){S.consentOk=!!el.checked;},
   bkemail:function(el){var v=el.value.trim().toLowerCase();if(v!==S.email){S.needName=false;S.email=v;S.myTk="";lsSet("monasfit.email",v);lsSet("monasfit.tkey","");}},
   tEmail:function(el){
