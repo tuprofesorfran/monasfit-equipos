@@ -502,7 +502,7 @@ var S={admin:false,adminPass:"",code:"",needCode:false,loaded:false,err:"",
   name:"",btype:"E",tokens:{},lastBook:null,confirmBook:null,confirmCancel:null,weekOff:0,sd:null,scrollTop:false,scrollSel:false,
   editing:null,open:{},filter:"all",showPast:false,confirmDel:null,msg:"",msgKind:"ok",busy:false,
   bulkErr:[],noRestore:false,scrollEditor:false,
-  keys:{},fk:null,fdata:null,fpass:{},fAsk:null,fErr:"",fnew:null,confirmKey:null,confirmDoc:null,confirmVal:null,showArch:false,fall:null,impErr:[],emailMode:false,emails:{},email:"",myTk:"",needName:false,ratings:[],ranking:[],rankOpen:false,rdraft:{},teamKeysSet:{},teamKeys:{},askTeam:null,tkErr:"",tnew:null};
+  keys:{},fk:null,fdata:null,fpass:{},fAsk:null,fErr:"",fnew:null,confirmKey:null,confirmDoc:null,confirmVal:null,showArch:false,fall:null,impErr:[],emailMode:false,emails:{},email:"",myTk:"",needName:false,consentOpen:false,consentOk:false,ratings:[],ranking:[],rankOpen:false,rdraft:{},teamKeysSet:{},teamKeys:{},askTeam:null,tkErr:"",tnew:null};
 
 var $app=document.getElementById("app");
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -1644,6 +1644,15 @@ function calCell(c,st){
     '<span class="cp">'+c.n+'/'+st.cap+'</span>'+(c.resp?'<span class="cr" title="Profesor responsable"><b class="cr-p">Prof. </b>'+esc(c.resp)+'</span>':'')+(who?'<span class="cn">'+who+'</span>':'')+
     (c.mine?'<span class="ct"><strong>Tuya</strong></span>':(c.state==="full"?'<span class="ct">Completa</span>':(vCount(c.list)>=2?'<span class="ct">Val. completas</span>':'')))+'</button>';
 }
+var CONSENT_HTML='<h4>1. Qué es este proyecto</h4><p>MonasFIT SALUD es un Proyecto de Innovación del IES Monastil, coordinado por Fran Amorós y Fernando Amorós. En el Aula ATECA, el alumnado del ciclo de Acondicionamiento Físico valora la composición corporal del profesorado participante, realiza un cuestionario de aptitud para la actividad física (PAR-Q) y una breve entrevista, prepara una prescripción de entrenamiento y, si la persona lo solicita, la entrena de forma guiada. Esta aplicación sirve para reservar esas citas y guardar los documentos que se generan. La participación es voluntaria y gratuita. No participar no tiene ninguna consecuencia.</p>'+
+'<h4>2. Responsable de tus datos</h4><p>Conselleria de Educación, Cultura y Universidades de la Generalitat Valenciana (Av. Campanar, 32. 46015 València), a través del IES Monastil (Elda). Contacto del proyecto: Francisco Javier Amorós Muñoz, coordinador – fj.amorosmunoz@edu.gva.es. Delegado de Protección de Datos: dpd@gva.es. Consultas en Educación: protecciodedadeseducacio@gva.es.</p>'+
+'<h4>3. Qué datos se tratan</h4><p><strong>Identificativos y de contacto:</strong> nombre y correo corporativo. <strong>De la reserva:</strong> fecha, hora, tipo de cita y equipo asignado. <strong>De salud (categoría especial):</strong> respuestas del PAR-Q, resultados de la valoración de composición corporal (peso, % de grasa y músculo, grasa visceral, agua, metabolismo basal, masa ósea, IMC), datos de la entrevista (objetivos, experiencia, lesiones o limitaciones) y la prescripción resultante. <strong>Valoraciones de calidad:</strong> puntuaciones que das al servicio de cada equipo.</p>'+
+'<h4>4. Para qué se usan</h4><p>Únicamente para: 1) gestionar tus reservas y avisarte por correo; 2) realizar tu valoración física y preparar tu prescripción; 3) guiar tu entrenamiento en el Aula ATECA; 4) evaluar la actividad formativa del alumnado y mejorar el servicio. No se usan para ninguna otra finalidad, ni para publicidad, ni para evaluarte a ti.</p>'+
+'<h4>5. Base jurídica</h4><p>Tu consentimiento explícito (art. 6.1.a y art. 9.2.a del RGPD y Ley Orgánica 3/2018). Puedes retirarlo en cualquier momento, sin que afecte a lo realizado antes.</p>'+
+'<h4>6. Quién puede ver tus datos</h4><p>El alumnado de los equipos que te valoran o entrenan y el profesorado coordinador (Fran Amorós y Fernando Amorós), con claves de acceso y solo para el fin descrito. Cualquier equipo podría cubrir a otro, por lo que los documentos están disponibles para los equipos del proyecto. Proveedores técnicos que alojan la aplicación y envían los correos (Netlify y Brevo), que tratan los datos por encargo y con las garantías exigidas; puede haber transferencia internacional de datos amparada por las garantías de esos proveedores. No se ceden datos a otras personas ni entidades, salvo obligación legal. Las puntuaciones que das se muestran al alumnado solo como estrellas, sin tu nombre ni tus comentarios.</p>'+
+'<h4>7. Cuánto tiempo se conservan</h4><p>Mientras participes en el proyecto y, como máximo, hasta el final del curso escolar 2026-2027, salvo que antes pidas su supresión. Después se borrarán o se anonimizarán.</p>'+
+'<h4>8. Tus derechos</h4><p>Puedes pedir acceso, rectificación, supresión, limitación, oposición y portabilidad, y retirar tu consentimiento, escribiendo a fj.amorosmunoz@edu.gva.es o a protecciodedadeseducacio@gva.es. Si consideras que no se han atendido bien tus derechos, puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es) o ante la Delegación de Protección de Datos de la Generalitat (dpd@gva.es).</p>'+
+'<h4>9. Seguridad</h4><p>El acceso está protegido con claves personales y solo para las personas autorizadas. El alumnado se compromete a guardar secreto sobre los datos, a no hacer copias fuera de la aplicación (ni capturas ni fotos) y a borrar cualquier archivo descargado una vez usado.</p>';
 function bookModal(st,today,last,tk){
   var c0=S.confirmBook;if(!c0)return "";
   var p=c0.date.split("-").map(Number),wd=((new Date(p[0],p[1]-1,p[2]).getDay()+6)%7)+1;
@@ -1664,6 +1673,8 @@ function bookModal(st,today,last,tk){
     '<label for="bk-fullname">Tu nombre y apellidos <span class="muted small">(solo si es tu primera vez)</span></label><input id="bk-fullname" data-keep autocomplete="name" placeholder="Por ejemplo: Laura Justamante">'+
     '<p class="muted small" style="margin:.3rem 0 0">'+(S.needName?'<strong>Es tu primera vez en el proyecto:</strong> escribe tu nombre para darte de alta. ':'Si ya has reservado antes, déjala en blanco. ')+'Después solo necesitarás el correo.</p>':
     '<label for="bk-name" style="margin-top:.2rem">Tu nombre</label><input id="bk-name" data-keep data-change="bkname" autocomplete="off" value="'+esc(S.name)+'" placeholder="Por ejemplo: Laura J."><p class="muted small" style="margin:.3rem 0 0">Escríbelo siempre igual, para que se reconozca tu equipo de valoración.</p>')+
+
+  (S.needName?'<div class="note" style="margin:.5rem 0;border:2px solid #0f766e"><strong>Antes de reservar, lee esto</strong><p class="small" style="margin:.3rem 0">Para reservar tu cita, la aplicación guardará tu nombre y tu correo corporativo. En las valoraciones y entrenamientos del proyecto MonasFIT SALUD se tratarán además <strong>datos de salud</strong> (cuestionario PAR-Q, composición corporal, entrevista y prescripción), a los que accederá el alumnado de los equipos y el profesorado coordinador. Es voluntario, y puedes retirar tu consentimiento o pedir la supresión de tus datos cuando quieras escribiendo a fj.amorosmunoz@edu.gva.es.</p><button class="btn" type="button" data-act="consentInfo" style="margin:.2rem 0">'+(S.consentOpen?'Ocultar':'Ver')+' información completa sobre protección de datos</button>'+(S.consentOpen?'<div class="small" style="max-height:40vh;overflow:auto;margin:.4rem 0;padding:.4rem;background:rgba(0,0,0,.05);border-radius:8px">'+CONSENT_HTML+'</div>':'')+'<label style="display:flex;gap:.5rem;align-items:flex-start;font-weight:600;margin-top:.4rem"><input type="checkbox" id="bk-consent" style="width:auto;margin-top:.2rem"'+(S.consentOk?' checked':'')+' data-change="consentChk"> <span>He leído la información y doy mi consentimiento explícito al tratamiento de mis datos, incluidos los de salud, para las finalidades indicadas.</span></label></div>':'')+
     '<label>¿Qué necesitas?</label><div class="filters">'+
     '<button class="chip" data-act="btype" data-t="V" aria-pressed="'+(S.btype==="V")+'">Valoración (V)</button>'+
     '<button class="chip" data-act="btype" data-t="E" aria-pressed="'+(S.btype==="E")+'">Entrenamiento (E)</button>'+
@@ -1955,7 +1966,8 @@ var actions={
   wkPrev:function(){S.weekOff=Math.max(0,S.weekOff-1);S.confirmBook=null;render();},
   wkNext:function(){S.weekOff++;S.confirmBook=null;render();},
   pick:function(d){if(S.btype==="N")S.btype="E";S.confirmBook={date:d.d,slot:Number(d.s)};render();},
-  noBook:function(){S.confirmBook=null;render();},
+  noBook:function(){S.confirmBook=null;S.consentOpen=false;S.consentOk=false;render();},
+  consentInfo:function(){S.consentOpen=!S.consentOpen;S.noRestore=true;render();},
   closeDone:function(){S.lastBook=null;render();},
   doBook:function(){
     if(S.btype==="N")return;
@@ -1975,6 +1987,7 @@ var actions={
       if(nm!==S.name){S.name=nm;lsSet("monasfit.name",nm);}
       who={name:S.name};
     }
+    if(S.needName){var ck=document.getElementById("bk-consent");if(!ck||!ck.checked){say("Para unirte al proyecto debes marcar la casilla del consentimiento informado.","err");render();return;}who.consent=true;}
     run(async function(){
       try{
         var r=await api("book",{method:"POST",body:Object.assign({type:S.btype==="VE"?"V":S.btype,ve:S.btype==="VE",date:c.date,slot:c.slot},who)});
@@ -2286,6 +2299,7 @@ var actions={
 };
 var changes={
   anecFilter:function(){actions.anecFilter();},
+  consentChk:function(el){S.consentOk=!!el.checked;},
   bkemail:function(el){var v=el.value.trim().toLowerCase();if(v!==S.email){S.needName=false;S.email=v;S.myTk="";lsSet("monasfit.email",v);lsSet("monasfit.tkey","");}},
   tEmail:function(el){
     var k=el.dataset.k,v=el.value.trim();

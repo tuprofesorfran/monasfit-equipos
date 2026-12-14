@@ -66,6 +66,7 @@ const json = (data, status = 200) =>
   });
 // Error de regla de negocio (se enseña tal cual a quien reserva)
 class Rule extends Error { constructor(m, data) { super(m); this.data = data; } }
+const CONSENT_V = 1;
 const fail = (msg, data) => { throw new Rule(msg, data); };
 
 const digest = (s) => createHash("sha256").update(String(s)).digest();
@@ -946,7 +947,9 @@ async function book(b) {
     }
 
     const tdata = { ...teachers.data };
-    const t = tdata[tk] ? { ...tdata[tk] } : { tkey: tk, name, valTeam: null, course: courseNow(), archived: false, needsVal: true, ...(newEmail ? { self: true, joined: now.date } : {}) };
+    // Persona nueva en el proyecto: debe aceptar el consentimiento informado (datos de salud).
+    if (!tdata[tk] && !(b && b.consent === true)) fail("Para unirte al proyecto debes leer y aceptar el consentimiento informado.", { needName: true, needConsent: true });
+    const t = tdata[tk] ? { ...tdata[tk] } : { tkey: tk, name, valTeam: null, course: courseNow(), archived: false, needsVal: true, consent: { v: CONSENT_V, at: new Date().toISOString() }, ...(newEmail ? { self: true, joined: now.date } : {}) };
     let teachersDirty = !tdata[tk];
     if (t.archived) { t.archived = false; t.course = courseNow(); teachersDirty = true; }
     // Profesor nuevo: primero valoración y prescripción; hasta entonces no puede reservar entrenamiento guiado.
