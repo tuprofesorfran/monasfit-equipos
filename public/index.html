@@ -437,6 +437,9 @@ input[type=file]::file-selector-button{background:var(--accent);color:var(--acce
 .sfold-h[data-c="notes"] .stu-chip{background:#fff;color:#0f766e}
 .sfold-h[data-c].sfold-alert{background:#fef3c7!important;border:3px solid #f59e0b!important}.sfold-h[data-c].sfold-alert strong,.sfold-h[data-c].sfold-alert .muted,.sfold-h[data-c].sfold-alert .small,.sfold-h[data-c].sfold-alert .dgrp-a{color:#78350f}
 .sfold-h[data-c].sfold-alert .stu-chip{background:#0f766e;color:#fff}
+.consent-row{display:flex;gap:.7rem;align-items:center;width:100%;text-align:left;font:inherit;font-weight:600;margin-top:.5rem;padding:.7rem;border:2px solid #0f766e;border-radius:12px;background:transparent;color:inherit;cursor:pointer}
+.consent-box{flex:none;width:2.2rem;height:2.2rem;border:3px solid #0f766e;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:800;color:#fff;background:#fff}
+.consent-row[aria-checked="true"]{background:rgba(15,118,110,.12)}.consent-row[aria-checked="true"] .consent-box{background:#0f766e}
 /* v1.55.0 Ficha más corta: documentos arriba y ranking/valoración plegados */
 .fchips{margin:.2rem 0 .6rem}.fchip{display:inline-block;font-size:.8rem;padding:.15rem .6rem;border-radius:999px;background:rgba(0,0,0,.06);margin:0 .3rem .3rem 0}
 .sfold{margin:.5rem 0}.sfold-h{display:flex;width:100%;align-items:center;gap:.6rem;padding:.7rem .8rem;border:1px solid rgba(0,0,0,.14);border-radius:12px;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
@@ -1674,7 +1677,7 @@ function bookModal(st,today,last,tk){
     '<p class="muted small" style="margin:.3rem 0 0">'+(S.needName?'<strong>Es tu primera vez en el proyecto:</strong> escribe tu nombre para darte de alta. ':'Si ya has reservado antes, déjala en blanco. ')+'Después solo necesitarás el correo.</p>':
     '<label for="bk-name" style="margin-top:.2rem">Tu nombre</label><input id="bk-name" data-keep data-change="bkname" autocomplete="off" value="'+esc(S.name)+'" placeholder="Por ejemplo: Laura J."><p class="muted small" style="margin:.3rem 0 0">Escríbelo siempre igual, para que se reconozca tu equipo de valoración.</p>')+
 
-  (S.needName?'<div class="note" style="margin:.5rem 0;border:2px solid #0f766e"><strong>Antes de reservar, lee esto</strong><p class="small" style="margin:.3rem 0">Para reservar tu cita, la aplicación guardará tu nombre y tu correo corporativo. En las valoraciones y entrenamientos del proyecto MonasFIT SALUD se tratarán además <strong>datos de salud</strong> (cuestionario PAR-Q, composición corporal, entrevista y prescripción), a los que accederá el alumnado de los equipos y el profesorado coordinador. Es voluntario, y puedes retirar tu consentimiento o pedir la supresión de tus datos cuando quieras escribiendo a fj.amorosmunoz@edu.gva.es.</p><button class="btn" type="button" data-act="consentInfo" style="margin:.2rem 0">'+(S.consentOpen?'Ocultar':'Ver')+' información completa sobre protección de datos</button>'+(S.consentOpen?'<div class="small" style="max-height:40vh;overflow:auto;margin:.4rem 0;padding:.4rem;background:rgba(0,0,0,.05);border-radius:8px">'+CONSENT_HTML+'</div>':'')+'<label style="display:flex;gap:.5rem;align-items:flex-start;font-weight:600;margin-top:.4rem"><input type="checkbox" id="bk-consent" style="width:auto;margin-top:.2rem"'+(S.consentOk?' checked':'')+' data-change="consentChk"> <span>He leído la información y doy mi consentimiento explícito al tratamiento de mis datos, incluidos los de salud, para las finalidades indicadas.</span></label></div>':'')+
+  (S.needName?'<div class="note" style="margin:.5rem 0;border:2px solid #0f766e"><strong>Antes de reservar, lee esto</strong><p class="small" style="margin:.3rem 0">Para reservar tu cita, la aplicación guardará tu nombre y tu correo corporativo. En las valoraciones y entrenamientos del proyecto MonasFIT SALUD se tratarán además <strong>datos de salud</strong> (cuestionario PAR-Q, composición corporal, entrevista y prescripción), a los que accederá el alumnado de los equipos y el profesorado coordinador. Es voluntario, y puedes retirar tu consentimiento o pedir la supresión de tus datos cuando quieras escribiendo a fj.amorosmunoz@edu.gva.es.</p><button class="btn" type="button" data-act="consentInfo" style="margin:.2rem 0">'+(S.consentOpen?'Ocultar':'Ver')+' información completa sobre protección de datos</button>'+(S.consentOpen?'<div class="small" style="max-height:40vh;overflow:auto;margin:.4rem 0;padding:.4rem;background:rgba(0,0,0,.05);border-radius:8px">'+CONSENT_HTML+'</div>':'')+'<button type="button" class="consent-row" data-act="consentToggle" role="checkbox" aria-checked="'+(!!S.consentOk)+'"><span class="consent-box">'+(S.consentOk?'✓':'')+'</span><span>He leído la información y doy mi consentimiento explícito al tratamiento de mis datos, incluidos los de salud, para las finalidades indicadas.</span></button></div>':'')+
     '<label>¿Qué necesitas?</label><div class="filters">'+
     '<button class="chip" data-act="btype" data-t="V" aria-pressed="'+(S.btype==="V")+'">Valoración (V)</button>'+
     '<button class="chip" data-act="btype" data-t="E" aria-pressed="'+(S.btype==="E")+'">Entrenamiento (E)</button>'+
@@ -1967,6 +1970,7 @@ var actions={
   wkNext:function(){S.weekOff++;S.confirmBook=null;render();},
   pick:function(d){if(S.btype==="N")S.btype="E";S.confirmBook={date:d.d,slot:Number(d.s)};render();},
   noBook:function(){S.confirmBook=null;S.consentOpen=false;S.consentOk=false;render();},
+  consentToggle:function(){S.consentOk=!S.consentOk;S.noRestore=true;render();},
   consentInfo:function(){S.consentOpen=!S.consentOpen;S.noRestore=true;render();},
   closeDone:function(){S.lastBook=null;render();},
   doBook:function(){
@@ -1987,7 +1991,7 @@ var actions={
       if(nm!==S.name){S.name=nm;lsSet("monasfit.name",nm);}
       who={name:S.name};
     }
-    if(S.needName){var ck=document.getElementById("bk-consent");if(!ck||!ck.checked){say("Para unirte al proyecto debes marcar la casilla del consentimiento informado.","err");render();return;}who.consent=true;}
+    if(S.needName){if(!S.consentOk){say("Para unirte al proyecto debes marcar la casilla del consentimiento informado.","err");render();return;}who.consent=true;}
     run(async function(){
       try{
         var r=await api("book",{method:"POST",body:Object.assign({type:S.btype==="VE"?"V":S.btype,ve:S.btype==="VE",date:c.date,slot:c.slot},who)});
