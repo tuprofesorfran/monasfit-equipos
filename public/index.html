@@ -95,7 +95,7 @@ select{width:auto;max-width:100%}
 @media (max-width:520px){.grid2{grid-template-columns:1fr}}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.9rem;margin:.6rem 0;min-width:0;box-shadow:0 1px 2px rgba(42,102,168,.06)}
-.note{border-radius:8px;padding:.6rem .8rem;margin:.6rem 0;background:var(--surface-2)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:5.5rem;z-index:80;width:min(92vw,520px);box-shadow:0 6px 24px rgba(0,0,0,.25);margin:0}.note{border-radius:8px;padding:.6rem .8rem;margin:.6rem 0;background:var(--surface-2)}
 .note.err{background:var(--danger-soft);color:var(--danger)}
 .note.ok{background:var(--sun-soft)}
 .note.warn{background:#fffbeb;border:1.5px solid #f59e0b;color:#92400e}
@@ -1822,7 +1822,7 @@ function vAvail(){
 function banner(){
   var h="";
   if(S.err&&!S.needCode)h+='<div class="note err">'+esc(S.err)+'</div>';
-  if(S.msg&&!(S.confirmBook&&S.msgKind==="err"&&S.tab==="reservar"))h+='<div class="note '+(S.msgKind==="err"?"err":"ok")+'" role="status">'+esc(S.msg)+'</div>';
+  if(S.msg&&!(S.confirmBook&&S.msgKind==="err"&&S.tab==="reservar"))h+='<div class="note toast '+(S.msgKind==="err"?"err":"ok")+'" role="status">'+esc(S.msg)+'</div>';
   return h;
 }
 function vLogin(){
@@ -1909,13 +1909,19 @@ async function run(fn,okMsg){
   if(S.busy)return;
   S.busy=true;render();
   var failed=false;
-  try{var r=await fn();say(typeof okMsg==="function"?okMsg(r):(okMsg||""),"ok");}
-  catch(e){
-    failed=true;
+  var tries=0;
+  while(true){
+    try{var r=await fn();say(typeof okMsg==="function"?okMsg(r):(okMsg||""),"ok");break;}
+    catch(e){
+      // Otra pestaña o persona guardó antes: se recargan los datos y se repite la acción una vez, sin avisar de nada
+      if(e&&e.status===409&&tries++<1){try{await refresh();}catch(x){}continue;}
+      failed=true;
     if(e.status===409)say("Otra persona cambió los datos a la vez. Se han recargado: repite la acción.","err");
     else if(e.status===403&&S.admin){logoutAdmin();say("La sesión de coordinación ha caducado. Entra de nuevo.","err");}
     else if(e.status===401||e.status===403||e.status===422||e.status===503)say(e.message,"err");
     else say("No se pudo guardar. "+(e.message||"Inténtalo de nuevo."),"err");
+    break;
+    }
   }
   if(failed)await refresh();
   S.busy=false;render();
@@ -2190,6 +2196,29 @@ var actions={
     if(!ok){say("Puntúa todos los apartados de 1 a 5 estrellas.","err");render();return;}
     var kk=S.fk;
     run(async function(){var r=await api("rate",{method:"POST",headers:fHeaders(kk),body:{tkey:kk,kind:kind,team:team,date:date,scores:scores,comment:val("rc-"+k)}});S.fdata.ratings=r.ratings;if(r.rateTeams)S.fdata.rateTeams=r.rateTeams;S.rateDue=(S.rateDue||[]).filter(function(x){return !(x.kind===kind&&x.team===team&&(x.date||"")===date);});Object.keys(S.rdraft).forEach(function(x){if(x.indexOf(k+"|")===0)delete S.rdraft[x];});S.noRestore=true;},"Valoración enviada. ¡Gracias!");
+  },
+  avoidAdd:function(){
+    var k=val("av-t"),n=Number(val("av-n"));
+    if(!k||!S.teachers[k]){say("Elige el profesor.","err");render();return;}
+    if(!n){say("Elige el equipo.","err");render();return;}
+    if((S.teachers[k].avoid||[]).indexOf(n)>=0){say("Esa regla ya existe.","err");render();return;}
+    run(async function(){
+      var t=S.teachers[k];t.avoid=(t.avoid||[]).filter(function(x){return x!==n;}).concat([n]).sort(function(a,b){return a-b;});
+      // Si el equipo prohibido era su equipo de valoración, deja de serlo; y se mueven las citas futuras aún sin confirmar a ese equipo
+      if(t.valTeam===n)t.valTeam=null;
+      var today=todayStr(),moved=0;
+      S.bookings.forEach(function(b){if(b.tkey===k&&b.team===n&&b.date>=today&&b.conf==="pending"){b.team=null;b.declined=(b.declined||[]).concat([{t:n,why:"admin",at:Date.now()}]);delete b.dueAt;moved++;}});
+      await saveColl("teachers");
+      if(moved)await saveColl("bookings");
+    },"Regla añadida: ese equipo no atenderá a ese profesor.");
+  },
+  avoidDel:function(d){var k=d.k,n=Number(d.n);run(async function(){var t=S.teachers[k];if(t){t.avoid=(t.avoid||[]).filter(function(x){return x!==n;});if(!t.avoid.length)delete t.avoid;}await saveColl("teachers");},"Regla quitada.");},
+  tCopyList:function(){
+    var names=Object.keys(S.teachers).map(function(k){return S.teachers[k];}).filter(function(t){return !t.archived;}).map(function(t){return t.name;}).sort(function(a,b){return a.localeCompare(b,"es");});
+    var txt=names.join("\n");
+    var done=function(){say("Listado copiado ("+names.length+" nombres).","ok");render();};
+    var fb=function(){var ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(ta);say("Listado copiado ("+names.length+" nombres).","ok");render();};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,fb);}else fb();
   },
   fDelVal:function(d){S.confirmVal=d.id;render();},
   fDelValNo:function(){S.confirmVal=null;render();},
