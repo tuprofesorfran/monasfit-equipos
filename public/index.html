@@ -652,6 +652,16 @@ function fSavePass(){
   var m={},fr={};Object.keys(S.frem||{}).forEach(function(k){if(S.frem[k]&&S.fpass[k]){m[k]=S.fpass[k];fr[k]=1;}});S.frem=fr;
   lsSet("monasfit.fkr",Object.keys(m).length?JSON.stringify(m):"");
 }
+// Con la ficha abierta, trae lo nuevo (equipos que le han atendido, valoraciones, prescripción) sin tocar lo que se esté editando
+async function syncFicha(){
+  try{
+    var k=S.fk;if(!k||!S.fdata||(S.fdata.role!=="key"&&S.fdata.role!=="admin")||S.editing||S.busy)return;
+    var r=await api("ficha?tkey="+encodeURIComponent(k),{headers:fHeaders(k)});
+    if(S.fk!==k||!S.fdata)return;
+    S.fdata.rateTeams=r.rateTeams||[];S.fdata.ratings=r.ratings||{};S.fdata.prescription=r.prescription||null;
+    S.noRestore=true;render();
+  }catch(e){}
+}
 async function loadFicha(k){
   var r=await api("ficha?tkey="+encodeURIComponent(k),{headers:fHeaders(k)});
   S.fk=k;S.fdata=r;S.fAsk=null;S.fErr="";S.scrollTop=true;
@@ -2469,7 +2479,7 @@ async function init(){
   }catch(e){}
   // Se actualiza solo con la pestaña visible y sin abusar del servidor (cada 2 minutos como mucho).
   var last=Date.now();
-  function tick(){if(document.hidden||S.busy||S.needCode||!S.loaded||Date.now()-last<60000)return;last=Date.now();refresh().then(render);}
+  function tick(){if(document.hidden||S.busy||S.needCode||!S.loaded||Date.now()-last<60000)return;last=Date.now();refresh().then(function(){render();syncFicha();});}
   setInterval(tick,120000);
   document.addEventListener("visibilitychange",tick);
 }
