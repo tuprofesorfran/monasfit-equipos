@@ -205,7 +205,7 @@ function cleanTeachers(v) {
   for (const k of keys) {
     if (!/^[a-z0-9-]{1,80}$/.test(k)) continue;
     const t = v[k] || {};
-    out[k] = { tkey: k, name: str(t.name, 80), valTeam: t.valTeam == null ? null : int(t.valTeam, 1, TEAMS), course: str(t.course, 12).trim(), archived: !!t.archived, ...(t.needsVal ? { needsVal: true } : {}), ...(t.self ? { self: true, joined: str(t.joined, 10) } : {}) };
+    out[k] = { tkey: k, name: str(t.name, 80), valTeam: t.valTeam == null ? null : int(t.valTeam, 1, TEAMS), course: str(t.course, 12).trim(), archived: !!t.archived, ...(t.needsVal ? { needsVal: true } : {}), ...(Array.isArray(t.avoid) && t.avoid.length ? { avoid: [...new Set(t.avoid.map((n) => int(n, 1, TEAMS)).filter(Boolean))] } : {}), ...(t.self ? { self: true, joined: str(t.joined, 10) } : {}) };
   }
   return out;
 }
@@ -258,15 +258,17 @@ const cmp = (a, b) =>
 function planAssign(bookings, teachers, ptr, onlyIds) {
   const all = bookings.map((b) => ({ ...b }));
   const val = {};
-  Object.keys(teachers).forEach((k) => { val[k] = teachers[k].valTeam || null; });
-  all.filter((b) => b.type === "V" && b.team && !b.subst).sort(cmp).forEach((b) => { if (!val[b.tkey]) val[b.tkey] = b.team; });
+  // Equipos que nunca atienden a un profesor (incompatibilidades fijadas por la coordinación)
+  const avoid = (k) => (teachers[k] && teachers[k].avoid) || [];
+  Object.keys(teachers).forEach((k) => { val[k] = teachers[k].valTeam && !avoid(k).includes(teachers[k].valTeam) ? teachers[k].valTeam : null; });
+  all.filter((b) => b.type === "V" && b.team && !b.subst && !avoid(b.tkey).includes(b.team)).sort(cmp).forEach((b) => { if (!val[b.tkey]) val[b.tkey] = b.team; });
   const load = {};
   for (let t = 1; t <= TEAMS; t++) load[t] = 0;
   all.forEach((b) => { if (b.team) load[b.team]++; });
   const pend = all.filter((b) => !b.team && (!onlyIds || onlyIds.has(b.id))).sort(cmp);
   const assign = [], vals = [];
   for (const b of pend) {
-    const dec = (b.declined || []).map((d) => d.t);
+    const dec = (b.declined || []).map((d) => d.t).concat(avoid(b.tkey));
     let team = null, subst = false;
     const busy = {};
     all.forEach((x) => { if (x.team && x.date === b.date && x.slot === b.slot) busy[x.team] = 1; });
@@ -571,11 +573,8 @@ async function sendWeekly(force) {
 /* ---------- Aviso al día siguiente: «valora a tu equipo» ---------- */
 // Lo que el profesor aún no ha puntuado de los equipos que ya le han atendido
 // (la valoración solo cuenta si hay una cita de valoración ya realizada: un equipo fijo asignado no basta para pedir nada)
-const rateDueOf = (t, tkey, bookings, ratings) => {
-  const today = madridNow().date;
-  const doneV = bookings.some((b) => b.tkey === tkey && b.type === "V" && b.team && b.conf !== "pending" && b.date <= today);
-  return rateTeams(t, tkey, bookings).filter((x) => (x.kind !== "V" || doneV) && !(ratings && ratings[x.kind + ":" + x.team])).map((x) => ({ kind: x.kind, team: x.team }));
-};
+const rateDueOf = (t, tkey, bookings, ratings) =>
+  rateList(t, tkey, bookings, ratings).filter((x) => !x.saved).map((x) => ({ kind: x.kind, team: x.team, ...(x.date ? { date: x.date } : {}) }));
 async function rateMails() {
   if (!mailReady()) return { sent: 0 };
   const cfg = (await store().get("mailcfg", { type: "json" })) || {};
@@ -610,10 +609,10 @@ async function rateMails() {
     const lines = [];
     for (const b of g.list) {
       if (b.type === "V") {
-        const v = due.find((x) => x.kind === "V");
+        const v = due.find((x) => x.kind === "V" && (x.date === b.date || !x.date));
         if (v) lines.push("- " + (b.ve ? "Valoración corporal + entrenamiento guiado" : "Valoración corporal") + ": equipo " + v.team);
-        if (b.ve && due.some((x) => x.kind === "E" && x.team === b.team)) lines.push("- Entrenamiento guiado: equipo " + b.team);
-      } else if (due.some((x) => x.kind === "E" && x.team === b.team)) lines.push("- Entrenamiento guiado: equipo " + b.team);
+        if (b.ve && due.some((x) => x.kind === "E" && x.team === b.team && x.date === b.date)) lines.push("- Entrenamiento guiado: equipo " + b.team);
+      } else if (due.some((x) => x.kind === "E" && x.team === b.team && x.date === b.date)) lines.push("- Entrenamiento guiado: equipo " + b.team);
     }
     const uniq = [...new Set(lines)];
     if (!uniq.length) { st.sent[key] = g.date; dirty = true; continue; } // ya los había valorado: nada que avisar
@@ -817,26 +816,39 @@ const scoreOf = (v) => {
   }
   return Number(v && v.stars) || 0;
 };
-// Equipos que ya han atendido a un profesor: el que lo valora (V) y los que lo han entrenado (E, hasta hoy).
+// Sesiones que ya han atendido a un profesor, cada una para valorarla por separado: valoraciones corporales (V) y entrenamientos (E, uno normal o el de una valoración + entrenamiento), hasta hoy.
 function rateTeams(t, tkey, bookings) {
-  const out = [];
   const today = madridNow().date;
-  // Equipo que le hizo la valoración: el fijo del profesor o, si aún no consta, el de su primera valoración ya realizada
-  let vteam = t && t.valTeam;
-  if (!vteam) {
-    const first = bookings.filter((b) => b.tkey === tkey && b.type === "V" && b.team && !b.subst && b.date <= today).sort((a, c) => (a.date < c.date ? -1 : a.date > c.date ? 1 : 0))[0];
-    if (first) vteam = first.team;
-  }
-  if (vteam) out.push({ kind: "V", team: vteam, dates: [] });
-  const byTeam = new Map();
+  const seen = new Set(), sess = [];
+  const add = (kind, team, date) => { const k = kind + "|" + team + "|" + date; if (!seen.has(k)) { seen.add(k); sess.push({ kind, team, date }); } };
   for (const b of bookings) {
-    // Cuenta como entrenamiento tanto un entrenamiento normal como el de una valoración + entrenamiento
-    if (b.tkey === tkey && (b.type === "E" || (b.type === "V" && b.ve)) && b.team && b.date <= today) {
-      if (!byTeam.has(b.team)) byTeam.set(b.team, []);
-      byTeam.get(b.team).push(b.date);
-    }
+    if (b.tkey !== tkey || !b.team || b.date > today) continue;
+    if (b.type === "V") add("V", b.team, b.date);
+    if (b.type === "E" || (b.type === "V" && b.ve)) add("E", b.team, b.date);
   }
-  for (const [team, dates] of [...byTeam].sort((a, c) => Math.min(...a[1].map((d) => +d.replace(/-/g, ""))) - Math.min(...c[1].map((d) => +d.replace(/-/g, ""))))) out.push({ kind: "E", team, dates: dates.sort() });
+  // Si el profesor tiene fijado un equipo de valoración pero no consta ninguna cita de valoración suya, se mantiene una valoración por equipo (sin fecha)
+  const vteam = t && t.valTeam;
+  if (vteam && !sess.some((x) => x.kind === "V")) sess.push({ kind: "V", team: vteam, date: "" });
+  const firstOf = {};
+  sess.forEach((x) => { const k = x.kind + x.team; if (firstOf[k] === undefined || x.date < firstOf[k]) firstOf[k] = x.date; });
+  sess.sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : x.kind === y.kind ? x.team - y.team : x.kind === "V" ? -1 : 1)); // la más reciente primero
+  return sess.map((x) => ({ ...x, first: firstOf[x.kind + x.team] === x.date }));
+}
+// Clave de la valoración: una por sesión (V:equipo:día, E:equipo:día). Una valoración antigua "V:equipo" o "E:equipo" (cuando se puntuaba por equipo) cubre solo la primera sesión de ese equipo.
+const rkeyOf = (x) => x.kind + ":" + x.team + (x.date ? ":" + x.date : "");
+const rateSaved = (ratings, x) => {
+  const r = ratings || {};
+  return r[rkeyOf(x)] || (x.first ? r[x.kind + ":" + x.team] : null) || null;
+};
+const RATE_WINDOW_DAYS = 21; // las sesiones sin valorar de hace más de 3 semanas dejan de pedirse
+// Lo que ve el profesor: lo valorado y lo pendiente reciente, cada uno con su valoración si la hay
+function rateList(t, tkey, bookings, ratings) {
+  const limit = addDays(madridNow().date, -RATE_WINDOW_DAYS);
+  const out = [];
+  for (const x of rateTeams(t, tkey, bookings)) {
+    const saved = rateSaved(ratings, x);
+    if (saved || !x.date || x.date >= limit) out.push({ ...x, k: rkeyOf(x), saved });
+  }
   return out;
 }
 
@@ -963,9 +975,11 @@ async function book(b) {
       if (!pr && !hasPresDoc) fail("Como es tu primera vez en el proyecto, primero te hacemos la valoración y el equipo te prepara la prescripción. Reserva una valoración; cuando tu prescripción esté lista podrás reservar entrenamientos.");
       delete t.needsVal; teachersDirty = true;
     }
-    const priorV = list.find((x) => x.tkey === tk && x.type === "V" && x.team && x.conf !== "pending" && !x.subst);
+    const av = t.avoid || [];
+    if (t.valTeam && av.includes(t.valTeam)) { t.valTeam = null; teachersDirty = true; }
+    const priorV = list.find((x) => x.tkey === tk && x.type === "V" && x.team && x.conf !== "pending" && !x.subst && !av.includes(x.team));
     if (!t.valTeam && priorV) { t.valTeam = priorV.team; teachersDirty = true; }
-    const pendV = list.find((x) => x.tkey === tk && x.type === "V" && x.team && !x.subst);
+    const pendV = list.find((x) => x.tkey === tk && x.type === "V" && x.team && !x.subst && !av.includes(x.team));
     const vt = t.valTeam || (pendV && pendV.team) || null;
     if (type === "V" && vt) {
       // La valoración manda: si el equipo que valora al profesor está entrenando a esa hora, el entrenamiento pasa a otro equipo libre.
@@ -980,7 +994,7 @@ async function book(b) {
           const dec = (c.declined || []).map((d) => d.t);
           let best = null;
           for (let tt = 1; tt <= TEAMS; tt++) {
-            if (tt === vt || busyT.has(tt) || dec.includes(tt)) continue;
+            if (tt === vt || busyT.has(tt) || dec.includes(tt) || ((tdata[c.tkey] && tdata[c.tkey].avoid) || []).includes(tt)) continue;
             if (best === null || (ld[tt] || 0) < (ld[best] || 0)) best = tt;
           }
           if (!best) fail(`A ti te valora siempre el equipo ${vt}, que a esa hora está entrenando y no hay otro equipo libre para cubrir ese entrenamiento. Elige otra franja.`);
@@ -1670,7 +1684,7 @@ async function fichaRoutes(route, req, url, admin) {
     const [ficha, presc, teachers, bookings, ratings] = await Promise.all([readFicha(tkey), store().get("prescriptions/" + tkey, { type: "json" }), read("teachers"), read("bookings"), store().get("ratings/" + tkey, { type: "json" })]);
     const t = teachers.data[tkey];
     const mine = role === "key" || role === "admin";
-    return json({ role, name: (t && t.name) || tkey, ficha, prescription: presc || null, ...(mine ? { rateTeams: rateTeams(t, tkey, bookings.data), ratings: ratings || {} } : {}) });
+    return json({ role, name: (t && t.name) || tkey, ficha, prescription: presc || null, ...(mine ? { rateTeams: rateList(t, tkey, bookings.data, ratings || {}), ratings: ratings || {} } : {}) });
   }
   if (route === "rate" && req.method === "POST") {
     const b = await readJson(req);
@@ -1679,6 +1693,9 @@ async function fichaRoutes(route, req, url, admin) {
     if (role === "team" || role === "trainer") fail("Solo el profesor puede valorar a los equipos.");
     const kind = b && b.kind, team = int(b && b.team, 1, TEAMS);
     if (!["V", "E"].includes(kind) || !team) fail("Equipo no válido.");
+    const date = str(b && b.date, 10);
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) fail("Fecha no válida.");
+    if (kind === "E" && !date) fail("Falta la fecha del entrenamiento.");
     const scores = {};
     for (const id of RATE_ITEMS[kind]) {
       const n = int(b && b.scores && b.scores[id], 1, 5);
@@ -1687,12 +1704,12 @@ async function fichaRoutes(route, req, url, admin) {
     }
     const stars = Math.round((Object.values(scores).reduce((a, n) => a + n, 0) / RATE_ITEMS[kind].length) * 100) / 100;
     const [teachers, bookings] = await Promise.all([read("teachers"), read("bookings")]);
-    if (!rateTeams(teachers.data[tkey], tkey, bookings.data).some((x) => x.kind === kind && x.team === team)) fail("Ese equipo todavía no te ha atendido.");
+    if (!rateTeams(teachers.data[tkey], tkey, bookings.data).some((x) => x.kind === kind && x.team === team && (x.date || "") === date)) fail(kind === "E" ? "Ese entrenamiento todavía no se ha hecho." : "Esa valoración todavía no se ha hecho.");
     return withLock(async () => {
       const old = (await store().get("ratings/" + tkey, { type: "json" })) || {};
-      old[kind + ":" + team] = { scores, stars, comment: str(b && b.comment, 500).trim(), at: Date.now() };
+      old[rkeyOf({ kind, team, date })] = { scores, stars, comment: str(b && b.comment, 500).trim(), at: Date.now() };
       await store().setJSON("ratings/" + tkey, old);
-      return json({ ok: true, ratings: old });
+      return json({ ok: true, ratings: old, rateTeams: rateList(teachers.data[tkey], tkey, bookings.data, old) });
     });
   }
   if (route === "ficha" && req.method === "POST") {
@@ -1989,11 +2006,11 @@ const handle = async (req) => {
         rr.forEach((r, i) => {
           const tk = rl.blobs[i].key.slice(8);
           for (const [k, v] of Object.entries(r || {})) {
-            const [kind, team] = k.split(":");
+            const [kind, team, sdate] = k.split(":");
             const a = (agg[team] = agg[team] || { V: [], E: [] });
             const sc = scoreOf(v);
             (kind === "V" ? a.V : a.E).push(sc);
-            if (admin) ratings.push({ tkey: tk, teacher: (teachers.data[tk] && teachers.data[tk].name) || tk, kind, team: Number(team), stars: sc, scores: v.scores || null, comment: v.comment || "", at: v.at });
+            if (admin) ratings.push({ tkey: tk, date: sdate || "", teacher: (teachers.data[tk] && teachers.data[tk].name) || tk, kind, team: Number(team), stars: sc, scores: v.scores || null, comment: v.comment || "", at: v.at });
           }
         });
       }

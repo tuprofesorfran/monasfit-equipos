@@ -530,8 +530,9 @@ function typeName(t,b){return t==="V"?(b&&b.ve?"Valoración + entrenamiento":"Va
 /* ---------- Lógica de rotación (pura) ---------- */
 function planAssign(bookings,teachers,ptr){
   var all=bookings.map(function(b){return Object.assign({},b);});
-  var val={};Object.keys(teachers).forEach(function(k){val[k]=teachers[k].valTeam||null;});
-  all.filter(function(b){return b.type==="V"&&b.team&&!b.subst;}).sort(cmp).forEach(function(b){if(!val[b.tkey])val[b.tkey]=b.team;});
+  var val={};var avoid=function(k){return (teachers[k]&&teachers[k].avoid)||[];};
+  Object.keys(teachers).forEach(function(k){val[k]=teachers[k].valTeam&&avoid(k).indexOf(teachers[k].valTeam)<0?teachers[k].valTeam:null;});
+  all.filter(function(b){return b.type==="V"&&b.team&&!b.subst&&avoid(b.tkey).indexOf(b.team)<0;}).sort(cmp).forEach(function(b){if(!val[b.tkey])val[b.tkey]=b.team;});
   var load={};for(var t=1;t<=TEAMS;t++)load[t]=0;
   all.forEach(function(b){if(b.team)load[b.team]++;});
   var pend=all.filter(function(b){return !b.team;}).sort(cmp);
@@ -545,7 +546,7 @@ function planAssign(bookings,teachers,ptr){
       var best=null;
       for(var i=0;i<TEAMS;i++){
         var c=((ptr-1+i)%TEAMS)+1;
-        if(busy[c])continue;
+        if(busy[c]||avoid(b.tkey).indexOf(c)>=0)continue;
         if(best===null||load[c]<load[best])best=c;
       }
       if(best){team=best;ptr=best%TEAMS+1;}
@@ -1069,10 +1070,10 @@ function vRate(d){
   var teams=d.rateTeams||[];
   var html='<div class="card"><h3>Valora a tus equipos</h3><p class="muted small" style="margin-top:0">Cuéntanos qué tal te ha ido con el equipo que te valoró y con los que te han entrenado. Solo lo ve la coordinación y sirve para el ranking.</p><p class="muted small">Guía: <strong>3 ★ = cumplió lo esperado</strong> · 5 ★ = superó lo esperado · 1 ★ = hay que mejorar mucho.</p>';
   if(!teams.length)html+='<p class="muted small">Cuando un equipo te atienda podrás valorarlo aquí.</p>';
-  else{var nd=teams.filter(function(x){return (d.ratings||{})[x.kind+":"+x.team];}).length;html+='<p class="rate-sum"><strong>Has valorado '+nd+' de '+teams.length+' equipo'+(teams.length===1?"":"s")+'.</strong> '+(nd===teams.length?"¡Gracias! Puedes cambiar tu valoración cuando quieras.":"Faltan las que ponen «Pendiente».")+'</p>';}
+  else{var nd=teams.filter(function(x){return x.saved;}).length;html+='<p class="rate-sum"><strong>Has valorado '+nd+' de '+teams.length+' sesion'+(teams.length===1?"":"es")+'.</strong> '+(nd===teams.length?"¡Gracias! Puedes cambiar tu valoración cuando quieras.":"Faltan las que ponen «Pendiente».")+'</p>';}
   teams.forEach(function(x){
-    var k=x.kind+":"+x.team,saved=(d.ratings||{})[k]||null,sc=(saved&&saved.scores)||{};
-    var lbl=x.kind==="V"?"Equipo "+x.team+" · te hizo la valoración":"Equipo "+x.team+" · te entrenó"+(x.dates&&x.dates.length?" ("+x.dates.map(shortD).join(", ")+")":"");
+    var k=x.k||(x.kind+":"+x.team),saved=x.saved||null,sc=(saved&&saved.scores)||{};
+    var lbl=x.kind==="V"?"Equipo "+x.team+" · te hizo la valoración"+(x.date?" el "+shortD(x.date):""):"Equipo "+x.team+" · te entrenó el "+(x.date?shortD(x.date):"");
     var badge=saved?'<span class="rate-b ok">✅ Valorado el '+esc(fmtShort(saved.at))+' · '+fmt1(saved.stars)+' ★</span>':'<span class="rate-b pend">⏳ Pendiente de valorar</span>';
     html+='<p class="rate-t">'+esc(lbl)+' '+badge+'</p>';
     RATE_ITEMS[x.kind].forEach(function(it){
@@ -1080,10 +1081,20 @@ function vRate(d){
       for(var i=1;i<=5;i++)st+='<button class="star'+(i<=n?" on":"")+'" data-act="rStar" data-k="'+dk+'" data-n="'+i+'" aria-label="'+esc(it[1])+': '+i+' de 5 estrellas">'+(i<=n?"★":"☆")+'</button>';
       html+='<div class="rit"><span class="rit-l">'+esc(it[1])+'</span><div class="stars" role="group" aria-label="'+esc(it[1])+'">'+st+'</div></div>';
     });
-    html+='<label for="rc-'+x.kind+'-'+x.team+'">Comentario (opcional): un punto fuerte y algo a mejorar</label><textarea id="rc-'+x.kind+'-'+x.team+'" data-keep rows="2" placeholder="Qué te ha gustado y qué mejorarías">'+esc(saved?saved.comment:"")+'</textarea>'+
+    html+='<label for="rc-'+k+'">Comentario (opcional): un punto fuerte y algo a mejorar</label><textarea id="rc-'+k+'" data-keep rows="2" placeholder="Qué te ha gustado y qué mejorarías">'+esc(saved?saved.comment:"")+'</textarea>'+
       '<div class="row" style="margin-top:.5rem"><button class="btn primary sm" data-act="rSave" data-k="'+k+'"'+(S.busy?" disabled":"")+'>'+(saved?"Actualizar valoración":"Enviar valoración")+'</button>'+(saved?'<span class="muted small">Enviada el '+esc(fmtShort(saved.at))+'</span>':"")+'</div>';
   });
   return html+'</div>';
+}
+function vAvoid(){
+  var ks=Object.keys(S.teachers).filter(function(k){return !S.teachers[k].archived;}).sort(function(a,b){return S.teachers[a].name.localeCompare(S.teachers[b].name,"es");});
+  var h='<div class="card"><h3>Equipos que no atienden a un profesor</h3><p class="muted small" style="margin-top:0">La aplicación nunca asignará ese equipo (ni para valoración ni para entrenamiento) a ese profesor: buscará otro equipo. La regla va por número de equipo; si cambias las parejas, revísala.</p>';
+  var any=false;
+  ks.forEach(function(k){(S.teachers[k].avoid||[]).forEach(function(n){any=true;h+='<div class="list-row"><span><strong>'+esc(S.teachers[k].name)+'</strong> ↔ Equipo '+n+(membersOf(n)?' <span class="small muted">('+esc(membersOf(n))+')</span>':'')+'</span><button class="btn sm" data-act="avoidDel" data-k="'+esc(k)+'" data-n="'+n+'"'+(S.busy?" disabled":"")+'>Quitar</button></div>';});});
+  if(!any)h+='<p class="muted small">No hay ninguna regla.</p>';
+  h+='<h4 style="margin:.9rem 0 .3rem">Añadir una regla</h4><div class="row" style="flex-wrap:wrap"><select id="av-t" data-keep aria-label="Profesor">'+'<option value="">Profesor…</option>'+ks.map(function(k){return '<option value="'+esc(k)+'">'+esc(S.teachers[k].name)+'</option>';}).join("")+'</select><select id="av-n" data-keep aria-label="Equipo">'+'<option value="">Equipo…</option>';
+  for(var n=1;n<=TEAMS;n++)h+='<option value="'+n+'">Equipo '+n+(membersOf(n)?' · '+esc(membersOf(n)):'')+'</option>';
+  return h+'</select><button class="btn primary sm" data-act="avoidAdd"'+(S.busy?" disabled":"")+'>Añadir</button></div></div>';
 }
 function vTeamKeys(){
   var html='<div class="card"><h3>Claves de los equipos</h3><p class="muted small" style="margin-top:0">Cada pareja entra con la clave de su equipo para ver las fichas de los profesores que valora o entrena. Mientras un equipo no tenga clave, entra cualquiera como ese equipo.</p>';
@@ -1183,7 +1194,7 @@ function vRatings(){
     var L=R.filter(function(r){return r.team===t;});if(!L.length)continue;
     var avg=L.reduce(function(a,r){return a+r.stars;},0)/L.length;
     html+='<div class="rrow"><strong>Equipo '+t+'</strong> · <span style="color:#f6a65a">'+starsTxt(Math.round(avg))+'</span> '+String(Math.round(avg*10)/10).replace(".",",")+' ('+L.length+(L.length===1?" valoración":" valoraciones")+')';
-    L.forEach(function(r){var det="";if(r.scores)det=' <span class="small">['+RATE_ITEMS[r.kind].map(function(it){return it[1].split(" ")[0]+" "+(r.scores[it[0]]||"-");}).join(" · ")+']</span>';html+='<div class="small muted">'+esc(r.teacher)+' ('+(r.kind==="V"?"valoración":"entrenamiento")+(r.at?' · '+esc(fmtShort(r.at)):'')+'): '+starsTxt(Math.round(r.stars))+' '+fmt1(r.stars)+det+(r.comment?' «'+esc(r.comment)+'»':"")+'</div>';});
+    L.forEach(function(r){var det="";if(r.scores)det=' <span class="small">['+RATE_ITEMS[r.kind].map(function(it){return it[1].split(" ")[0]+" "+(r.scores[it[0]]||"-");}).join(" · ")+']</span>';html+='<div class="small muted">'+esc(r.teacher)+' ('+((r.kind==="V"?"valoración":"entrenamiento")+(r.date?" del "+shortD(r.date):""))+(r.at?' · enviada el '+esc(fmtShort(r.at)):'')+'): '+starsTxt(Math.round(r.stars))+' '+fmt1(r.stars)+det+(r.comment?' «'+esc(r.comment)+'»':"")+'</div>';});
     html+='</div>';
   }
   return html+'</div>';
@@ -1338,8 +1349,8 @@ function vFicha(){
     var fold=function(id,title,sub,tag,body){var op=S.secOpen[id]!==undefined?!!S.secOpen[id]:(id==="rate"&&!!tag);
       return '<div class="sfold"><button class="sfold-h'+(tag&&!op?' sfold-alert':'')+'" data-act="secToggle" data-c="'+id+'" aria-expanded="'+op+'"><span class="dgrp-t"><strong>'+title+'</strong><span class="muted small" style="display:block">'+sub+'</span></span>'+(tag?'<span class="sfold-n">'+tag+'</span>':'')+'<span class="dgrp-a" aria-hidden="true">'+(op?"▲":"▼")+'</span></button>'+(op?body:'')+'</div>';};
     var rk=vRank(d),rt=vRate(d);
-    var pend=(d.rateTeams||[]).filter(function(x){return !((d.ratings||{})[x.kind+":"+x.team]);}).length;
-    html+=fold("rate","⭐ Valorar a tus equipos",pend?(pend===1?"1 equipo pendiente de valorar":pend+" equipos pendientes de valorar"):((d.rateTeams||[]).length?"Has valorado "+(d.rateTeams||[]).length+" de "+(d.rateTeams||[]).length+" · pulsa para verlas o cambiarlas":"Cuando un equipo te atienda podrás valorarlo aquí"),pend?pend+(pend===1?" pendiente":" pendientes"):"",rt);
+    var pend=(d.rateTeams||[]).filter(function(x){return !x.saved;}).length;
+    html+=fold("rate","⭐ Valorar a tus equipos",pend?(pend===1?"1 sesión pendiente de valorar":pend+" sesiones pendientes de valorar"):((d.rateTeams||[]).length?"Has valorado "+(d.rateTeams||[]).length+" de "+(d.rateTeams||[]).length+" · pulsa para verlas o cambiarlas":"Cuando un equipo te atienda podrás valorarlo aquí"),pend?pend+(pend===1?" pendiente":" pendientes"):"",rt);
     var rsub="Aún no participas";
     if(f.rank&&f.rank.on){rsub="Cargando tu posición…";if(S.rank&&S.rank.cats){var best=null;S.rank.cats.forEach(function(c){if(c.me&&(!best||c.me.pos<best.pos))best={pos:c.me.pos,t:c.title};});rsub=best?"Vas "+best.pos+".º en «"+esc(best.t)+"»":"Todavía no apareces en ninguna categoría";}}
     html+=fold("rank","🏅 Ranking MonasFIT del profesorado",rsub,"",rk);
@@ -1439,8 +1450,8 @@ function rateSnoozed(){return lsGet("monasfit.ratesnooze")===todayStr();}
 function vRateBanner(){
   var d=S.rateDue||[];
   if(S.admin||!S.rateTk||!d.length||rateSnoozed())return "";
-  var txt=d.map(function(x){return (x.kind==="V"?"valoración":"entrenamiento")+" del equipo "+x.team;}).join(", ");
-  return '<section class="notice" role="note" aria-label="Valorar a tu equipo"><h3>⭐ Tienes '+(d.length===1?"un equipo":d.length+" equipos")+' por valorar</h3><p>Cuéntanos qué tal te ha ido: '+esc(txt)+'. Te lleva un minuto, solo lo ve la coordinación y ayuda a que los equipos mejoren.</p><div class="row"><button class="btn sm primary" data-act="rateGo">Valorar ahora</button> <button class="btn sm" data-act="rateLater">Más tarde</button></div></section>';
+  var txt=d.map(function(x){return (x.kind==="V"?"valoración":"entrenamiento")+" del equipo "+x.team+(x.date?" ("+shortD(x.date)+")":"");}).join(", ");
+  return '<section class="notice" role="note" aria-label="Valorar a tu equipo"><h3>⭐ Tienes '+(d.length===1?"una sesión":d.length+" sesiones")+' por valorar</h3><p>Cuéntanos qué tal te ha ido: '+esc(txt)+'. Te lleva un minuto, solo lo ve la coordinación y ayuda a que los equipos mejoren.</p><div class="row"><button class="btn sm primary" data-act="rateGo">Valorar ahora</button> <button class="btn sm" data-act="rateLater">Más tarde</button></div></section>';
 }
 function vNotices(){
   if(!S.loaded||S.needCode)return "";
@@ -1622,6 +1633,8 @@ function vAdmin(){
   }
 
   secs.valteam=take(_m);
+  _m=html.length;
+  html+=vAvoid();secs.avoid=take(_m);
   var list=S.bookings.slice().sort(cmp).filter(function(b){return S.showPast||b.date>=today;});
   _m=html.length;
   html+='<div class="card"><div class="row" style="justify-content:space-between"><h3>Reservas</h3><button class="btn sm" data-act="togglePast">'+(S.showPast?"Solo próximas":"Incluir anteriores")+'</button></div>';
@@ -1635,10 +1648,11 @@ function vAdmin(){
   });
   html+='</div>';secs.books=take(_m);
   var lim30=addDays(today,-30),nAltas=Object.keys(S.teachers).filter(function(k){var t=S.teachers[k];return t.self&&t.joined&&t.joined>=lim30&&!t.archived;}).length;
+  var nAvoid=Object.keys(S.teachers).reduce(function(a,k){return a+((S.teachers[k].avoid||[]).length);},0);
   var nNot=(S.notices||[]).filter(function(n){return n.state==="activo";}).length;
   var GR=[["dia","Día a día",[["altas","👋 Altas nuevas","Profesorado que se ha unido en los últimos 30 días",nAltas?nAltas+(nAltas===1?" alta":" altas"):"",0],["due","⏰ Valoraciones que tocan","Quién debe valorarse en los próximos 7 días y no tiene cita","",0],["books","📅 Reservas","Lista de citas: cambiar equipo, confirmar o borrar",pend?pend+" sin equipo":"",!!pend],["add","➕ Añadir una reserva","Crear una cita a mano y asignarla","",0],["bulk","📋 Pegar varias reservas","Importar un listado de citas de golpe","",0]]],
    ["eq","Equipos y reparto",[["rot","🔄 Rotación de entrenamientos","Próximo equipo y asignación de pendientes","",0],["load","📊 Sesiones por equipo","Cuántas sesiones lleva cada equipo","",0],["avail","🗓️ Disponibilidad","Franjas abiertas, cerradas y aforo","",0]]],
-   ["per","Personas y claves",[["teachers","🧑‍🏫 Profesorado y claves","Altas, correos, claves de ficha y archivo","",0],["valteam","🎯 Equipo de valoración de cada profesor","Cambiar qué equipo valora a cada profesor","",0],["teams","👥 Integrantes de los equipos","Nombres de las parejas de alumnado","",0],["tkeys","🔑 Claves de los equipos","Claves de acceso del alumnado","",0]]],
+   ["per","Personas y claves",[["teachers","🧑‍🏫 Profesorado y claves","Altas, correos, claves de ficha y archivo","",0],["valteam","🎯 Equipo de valoración de cada profesor","Cambiar qué equipo valora a cada profesor","",0],["avoid","🚫 Equipos que no atienden a un profesor","Incompatibilidades: un equipo que nunca trabaja con un profesor concreto",nAvoid?nAvoid+(nAvoid===1?" regla":" reglas"):"",0],["teams","👥 Integrantes de los equipos","Nombres de las parejas de alumnado","",0],["tkeys","🔑 Claves de los equipos","Claves de acceso del alumnado","",0]]],
    ["seg","Seguimiento",[["dctl","📎 Control de documentos","Qué ha subido cada equipo a las fichas","",0],["anec","📝 Registro anecdótico","Anotaciones sobre cada equipo","",0],["rank","🏆 Ranking","Clasificación del profesorado","",0],["ratings","⭐ Valoraciones de los equipos","Lo que opina el profesorado de cada equipo","",0]]],
    ["com","Comunicación",[["mail","✉️ Correos automáticos","Recordatorios, textos e historial de envíos","",0],["notice","📣 Avisos en la app","Mensajes que ve quien abre la aplicación",nNot?nNot+(nNot===1?" activo":" activos"):"",0]]],
    ["cop","Copias y resúmenes",[["weekly","📨 Resumen semanal","Informe semanal por correo","",0],["backup","💾 Copias de seguridad","Descargar o restaurar los datos","",0],["docsum","📄 Resumen de documentos","Documentos subidos a las fichas","",0]]]];
@@ -2115,7 +2129,7 @@ var actions={
     var list=(S.fdata.ficha.valoraciones||[]).concat([v]);
     run(async function(){var r=await api("ficha",{method:"POST",headers:fHeaders(k),body:{tkey:k,valoraciones:list,entrevista:S.fdata.ficha.entrevista}});S.fdata.ficha=r.ficha;S.noRestore=true;},"Medición guardada.");
   },
-  secToggle:function(d){S.secOpen=S.secOpen||{};var cur=S.secOpen[d.c];if(cur===undefined&&d.c==="rate"&&S.fdata){cur=(S.fdata.rateTeams||[]).some(function(x){return !((S.fdata.ratings||{})[x.kind+":"+x.team]);});}S.secOpen[d.c]=!cur;if(String(d.c).indexOf("g-")===0)gSave();S.noRestore=true;render();},
+  secToggle:function(d){S.secOpen=S.secOpen||{};var cur=S.secOpen[d.c];if(cur===undefined&&d.c==="rate"&&S.fdata){cur=(S.fdata.rateTeams||[]).some(function(x){return !x.saved;});}S.secOpen[d.c]=!cur;if(String(d.c).indexOf("g-")===0)gSave();S.noRestore=true;render();},
   gOpenAll:function(){S.secOpen=S.secOpen||{};(window.__GIDS||[]).forEach(function(i){S.secOpen["g-"+i]=true;});gSave();S.noRestore=true;render();},
   gCloseAll:function(){S.secOpen=S.secOpen||{};Object.keys(S.secOpen).forEach(function(k){if(k.indexOf("g-")===0)S.secOpen[k]=false;});gSave();S.noRestore=true;render();},
   noteKind:function(d){S.noteForm=S.noteForm||{kind:"carga",text:"",id:""};S.noteForm.text=val("nt-text2")||S.noteForm.text;S.noteForm.team=Number(val("nt-team2"))||S.noteForm.team;S.noteForm.kind=d.v;S.noRestore=true;render();},
@@ -2169,12 +2183,13 @@ var actions={
   rankClose:function(d,ev){S.rankOpen=false;S.noRestore=true;render();},
   rStar:function(d){S.rdraft[d.k]=Number(d.n);render();},
   rSave:function(d){
-    var k=d.k,pr=k.split(":"),kind=pr[0],team=Number(pr[1]),saved=((S.fdata.ratings||{})[k]||null),old=(saved&&saved.scores)||{};
+    var k=d.k,pr=k.split(":"),kind=pr[0],team=Number(pr[1]),date=pr[2]||"";
+    var cur=(S.fdata.rateTeams||[]).filter(function(x){return x.k===k;})[0],old=(cur&&cur.saved&&cur.saved.scores)||{};
     var scores={},ok=true;
     RATE_ITEMS[kind].forEach(function(it){var v=S.rdraft[k+"|"+it[0]];if(v==null)v=old[it[0]]||0;if(!v)ok=false;scores[it[0]]=v;});
     if(!ok){say("Puntúa todos los apartados de 1 a 5 estrellas.","err");render();return;}
     var kk=S.fk;
-    run(async function(){var r=await api("rate",{method:"POST",headers:fHeaders(kk),body:{tkey:kk,kind:kind,team:team,scores:scores,comment:val("rc-"+kind+"-"+team)}});S.fdata.ratings=r.ratings;S.rateDue=(S.rateDue||[]).filter(function(x){return x.kind+":"+x.team!==k;});Object.keys(S.rdraft).forEach(function(x){if(x.indexOf(k+"|")===0)delete S.rdraft[x];});S.noRestore=true;},"Valoración enviada. ¡Gracias!");
+    run(async function(){var r=await api("rate",{method:"POST",headers:fHeaders(kk),body:{tkey:kk,kind:kind,team:team,date:date,scores:scores,comment:val("rc-"+k)}});S.fdata.ratings=r.ratings;if(r.rateTeams)S.fdata.rateTeams=r.rateTeams;S.rateDue=(S.rateDue||[]).filter(function(x){return !(x.kind===kind&&x.team===team&&(x.date||"")===date);});Object.keys(S.rdraft).forEach(function(x){if(x.indexOf(k+"|")===0)delete S.rdraft[x];});S.noRestore=true;},"Valoración enviada. ¡Gracias!");
   },
   fDelVal:function(d){S.confirmVal=d.id;render();},
   fDelValNo:function(){S.confirmVal=null;render();},
@@ -2401,7 +2416,7 @@ var changes={
   },
   docCat:function(el){var k=S.fk,id=el.dataset.id,c=el.value;if(!c){render();return;}run(async function(){var r=await api("doc-cat",{method:"POST",headers:fHeaders(k),body:{tkey:k,id:id,cat:c}});S.fdata.ficha=r.ficha;S.noRestore=true;},"Tipo de documento cambiado.");},
   next:function(el){var n=Number(el.value)||1;run(async function(){S.config={nextTeam:n,updatedAt:Date.now()};await saveColl("config");},"Próximo equipo actualizado.");},
-  bteam:function(el){var id=el.dataset.id,t=el.value?Number(el.value):null;run(async function(){var b=S.bookings.filter(function(x){return x.id===id;})[0];if(b){b.team=t;b.conf=undefined;b.dueAt=undefined;b.subst=undefined;}await saveColl("bookings");},"Equipo actualizado.");},
+  bteam:function(el){var id=el.dataset.id,t=el.value?Number(el.value):null;var b0=S.bookings.filter(function(x){return x.id===id;})[0];if(t&&b0&&((S.teachers[b0.tkey]||{}).avoid||[]).indexOf(t)>=0){say("El equipo "+t+" está marcado para no atender a "+b0.teacher+". Elige otro equipo o quita la restricción en «Equipos que no atienden a un profesor».","err");render();return;}run(async function(){var b=S.bookings.filter(function(x){return x.id===id;})[0];if(b){b.team=t;b.conf=undefined;b.dueAt=undefined;b.subst=undefined;}await saveColl("bookings");},"Equipo actualizado.");},
   valTeam:function(el){var k=el.dataset.k,t=el.value?Number(el.value):null;run(async function(){if(S.teachers[k])S.teachers[k].valTeam=t;await saveColl("teachers");},"Equipo de valoración actualizado.");}
 };
 (function(){
