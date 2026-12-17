@@ -55,7 +55,7 @@ p{margin:.3rem 0}
 .top::before{content:"";display:block;height:5px;margin:-.7rem -16px .6rem;background:linear-gradient(90deg,#5aa9e6,#f6a65a 55%,#ffd666)}
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--surface);border-bottom:1px solid var(--line);margin-inline:-16px;padding:.7rem 16px 0}
 .brand{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap}
-.stars{display:flex;gap:.15rem;margin:.2rem 0 .5rem}.star{border:0;background:none;font-size:1.9rem;line-height:1;padding:.1rem .2rem;color:#c9d3df;cursor:pointer;min-width:40px;min-height:44px}.star.on{color:#f6a65a}.rate-t{font-weight:700;margin:1rem 0 0}.rate-t:first-of-type{margin-top:.3rem}.rrow{border-top:1px solid var(--line);padding:.5rem 0}.rrow:first-child{border-top:0}
+.stars{display:flex;gap:.15rem;margin:.2rem 0 .5rem}.star{border:0;background:none;font-size:1.9rem;line-height:1;padding:.1rem .2rem;color:#c9d3df;cursor:pointer;min-width:40px;min-height:44px}.star.on{color:#f6a65a}.rate-t{font-weight:700;margin:1rem 0 0}.rate-b{display:inline-block;font-size:.78rem;font-weight:700;border-radius:99px;padding:.1rem .55rem;margin-left:.3rem;vertical-align:middle}.rate-b.ok{background:#e3f4e1;color:#256029}.rate-b.pend{background:#fff0d6;color:#8a5200}.rate-sum{background:#f3f7fc;border-radius:10px;padding:.5rem .7rem;margin:.4rem 0}.rate-t:first-of-type{margin-top:.3rem}.rrow{border-top:1px solid var(--line);padding:.5rem 0}.rrow:first-child{border-top:0}
 .docsel{margin-top:.35rem;font-size:.8rem;padding:.25rem .4rem;min-height:0;width:auto;max-width:100%}
 .brandL{display:flex;align-items:center;gap:.7rem;min-width:0}
 .logo{height:72px;width:72px;flex:none;object-fit:contain;border-radius:12px;background:#fff}
@@ -1059,10 +1059,12 @@ function vRate(d){
   var teams=d.rateTeams||[];
   var html='<div class="card"><h3>Valora a tus equipos</h3><p class="muted small" style="margin-top:0">Cuéntanos qué tal te ha ido con el equipo que te valoró y con los que te han entrenado. Solo lo ve la coordinación y sirve para el ranking.</p><p class="muted small">Guía: <strong>3 ★ = cumplió lo esperado</strong> · 5 ★ = superó lo esperado · 1 ★ = hay que mejorar mucho.</p>';
   if(!teams.length)html+='<p class="muted small">Cuando un equipo te atienda podrás valorarlo aquí.</p>';
+  else{var nd=teams.filter(function(x){return (d.ratings||{})[x.kind+":"+x.team];}).length;html+='<p class="rate-sum"><strong>Has valorado '+nd+' de '+teams.length+' equipo'+(teams.length===1?"":"s")+'.</strong> '+(nd===teams.length?"¡Gracias! Puedes cambiar tu valoración cuando quieras.":"Faltan las que ponen «Pendiente».")+'</p>';}
   teams.forEach(function(x){
     var k=x.kind+":"+x.team,saved=(d.ratings||{})[k]||null,sc=(saved&&saved.scores)||{};
     var lbl=x.kind==="V"?"Equipo "+x.team+" · te hizo la valoración":"Equipo "+x.team+" · te entrenó"+(x.dates&&x.dates.length?" ("+x.dates.map(shortD).join(", ")+")":"");
-    html+='<p class="rate-t">'+esc(lbl)+'</p>';
+    var badge=saved?'<span class="rate-b ok">✅ Valorado el '+esc(fmtShort(saved.at))+' · '+fmt1(saved.stars)+' ★</span>':'<span class="rate-b pend">⏳ Pendiente de valorar</span>';
+    html+='<p class="rate-t">'+esc(lbl)+' '+badge+'</p>';
     RATE_ITEMS[x.kind].forEach(function(it){
       var dk=k+"|"+it[0],dr=S.rdraft[dk],n=dr!=null?dr:(sc[it[0]]||0),st="";
       for(var i=1;i<=5;i++)st+='<button class="star'+(i<=n?" on":"")+'" data-act="rStar" data-k="'+dk+'" data-n="'+i+'" aria-label="'+esc(it[1])+': '+i+' de 5 estrellas">'+(i<=n?"★":"☆")+'</button>';
@@ -1171,7 +1173,7 @@ function vRatings(){
     var L=R.filter(function(r){return r.team===t;});if(!L.length)continue;
     var avg=L.reduce(function(a,r){return a+r.stars;},0)/L.length;
     html+='<div class="rrow"><strong>Equipo '+t+'</strong> · <span style="color:#f6a65a">'+starsTxt(Math.round(avg))+'</span> '+String(Math.round(avg*10)/10).replace(".",",")+' ('+L.length+(L.length===1?" valoración":" valoraciones")+')';
-    L.forEach(function(r){var det="";if(r.scores)det=' <span class="small">['+RATE_ITEMS[r.kind].map(function(it){return it[1].split(" ")[0]+" "+(r.scores[it[0]]||"-");}).join(" · ")+']</span>';html+='<div class="small muted">'+esc(r.teacher)+' ('+(r.kind==="V"?"valoración":"entrenamiento")+'): '+starsTxt(Math.round(r.stars))+' '+fmt1(r.stars)+det+(r.comment?' «'+esc(r.comment)+'»':"")+'</div>';});
+    L.forEach(function(r){var det="";if(r.scores)det=' <span class="small">['+RATE_ITEMS[r.kind].map(function(it){return it[1].split(" ")[0]+" "+(r.scores[it[0]]||"-");}).join(" · ")+']</span>';html+='<div class="small muted">'+esc(r.teacher)+' ('+(r.kind==="V"?"valoración":"entrenamiento")+(r.at?' · '+esc(fmtShort(r.at)):'')+'): '+starsTxt(Math.round(r.stars))+' '+fmt1(r.stars)+det+(r.comment?' «'+esc(r.comment)+'»':"")+'</div>';});
     html+='</div>';
   }
   return html+'</div>';
@@ -1323,11 +1325,11 @@ function vFicha(){
     '<p class="muted small" style="margin:.5rem 0 0">PDF, imagen, txt, Word o Excel. Máximo 4 MB cada uno. Se sube al elegir el archivo, en el tipo del botón que has pulsado.</p></div></div>';
   if(d.role==="key"){
     S.secOpen=S.secOpen||{};
-    var fold=function(id,title,sub,tag,body){var op=!!S.secOpen[id];
+    var fold=function(id,title,sub,tag,body){var op=S.secOpen[id]!==undefined?!!S.secOpen[id]:(id==="rate"&&!!tag);
       return '<div class="sfold"><button class="sfold-h'+(tag&&!op?' sfold-alert':'')+'" data-act="secToggle" data-c="'+id+'" aria-expanded="'+op+'"><span class="dgrp-t"><strong>'+title+'</strong><span class="muted small" style="display:block">'+sub+'</span></span>'+(tag?'<span class="sfold-n">'+tag+'</span>':'')+'<span class="dgrp-a" aria-hidden="true">'+(op?"▲":"▼")+'</span></button>'+(op?body:'')+'</div>';};
     var rk=vRank(d),rt=vRate(d);
     var pend=(d.rateTeams||[]).filter(function(x){return !((d.ratings||{})[x.kind+":"+x.team]);}).length;
-    html+=fold("rate","⭐ Valorar a tus equipos",pend?(pend===1?"1 equipo pendiente de valorar":pend+" equipos pendientes de valorar"):"Estás al día",pend?pend+(pend===1?" pendiente":" pendientes"):"",rt);
+    html+=fold("rate","⭐ Valorar a tus equipos",pend?(pend===1?"1 equipo pendiente de valorar":pend+" equipos pendientes de valorar"):((d.rateTeams||[]).length?"Has valorado "+(d.rateTeams||[]).length+" de "+(d.rateTeams||[]).length+" · pulsa para verlas o cambiarlas":"Cuando un equipo te atienda podrás valorarlo aquí"),pend?pend+(pend===1?" pendiente":" pendientes"):"",rt);
     var rsub="Aún no participas";
     if(f.rank&&f.rank.on){rsub="Cargando tu posición…";if(S.rank&&S.rank.cats){var best=null;S.rank.cats.forEach(function(c){if(c.me&&(!best||c.me.pos<best.pos))best={pos:c.me.pos,t:c.title};});rsub=best?"Vas "+best.pos+".º en «"+esc(best.t)+"»":"Todavía no apareces en ninguna categoría";}}
     html+=fold("rank","🏅 Ranking MonasFIT del profesorado",rsub,"",rk);
@@ -2103,7 +2105,7 @@ var actions={
     var list=(S.fdata.ficha.valoraciones||[]).concat([v]);
     run(async function(){var r=await api("ficha",{method:"POST",headers:fHeaders(k),body:{tkey:k,valoraciones:list,entrevista:S.fdata.ficha.entrevista}});S.fdata.ficha=r.ficha;S.noRestore=true;},"Medición guardada.");
   },
-  secToggle:function(d){S.secOpen=S.secOpen||{};S.secOpen[d.c]=!S.secOpen[d.c];if(String(d.c).indexOf("g-")===0)gSave();S.noRestore=true;render();},
+  secToggle:function(d){S.secOpen=S.secOpen||{};var cur=S.secOpen[d.c];if(cur===undefined&&d.c==="rate"&&S.fdata){cur=(S.fdata.rateTeams||[]).some(function(x){return !((S.fdata.ratings||{})[x.kind+":"+x.team]);});}S.secOpen[d.c]=!cur;if(String(d.c).indexOf("g-")===0)gSave();S.noRestore=true;render();},
   gOpenAll:function(){S.secOpen=S.secOpen||{};(window.__GIDS||[]).forEach(function(i){S.secOpen["g-"+i]=true;});gSave();S.noRestore=true;render();},
   gCloseAll:function(){S.secOpen=S.secOpen||{};Object.keys(S.secOpen).forEach(function(k){if(k.indexOf("g-")===0)S.secOpen[k]=false;});gSave();S.noRestore=true;render();},
   noteKind:function(d){S.noteForm=S.noteForm||{kind:"carga",text:"",id:""};S.noteForm.text=val("nt-text2")||S.noteForm.text;S.noteForm.team=Number(val("nt-team2"))||S.noteForm.team;S.noteForm.kind=d.v;S.noRestore=true;render();},
